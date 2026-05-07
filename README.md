@@ -1,3 +1,4 @@
-# New project
+# Проект DIMA
 
-Initial repository setup.
+
+
