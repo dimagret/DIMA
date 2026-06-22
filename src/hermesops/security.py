@@ -6,6 +6,7 @@ from typing import Any
 
 
 FORBIDDEN_KEYS = {"token", "api_key", "password", "secret", "auth"}
+FORBIDDEN_KEY_TOKENS = {"token", "password", "secret", "auth"}
 TENANT_ID_RE = re.compile(r"^[a-z0-9-]+$")
 PROTECTED_PREFIXES = (
     Path.home() / ".hermes",
@@ -26,12 +27,23 @@ def validate_tenant_id(tenant_id: Any) -> str:
 def reject_forbidden_keys(value: Any) -> None:
     if isinstance(value, dict):
         for key, nested in value.items():
-            if isinstance(key, str) and key.lower() in FORBIDDEN_KEYS:
+            if isinstance(key, str) and _is_forbidden_key(key):
                 raise ValueError(f"forbidden key is not allowed: {key}")
             reject_forbidden_keys(nested)
     elif isinstance(value, list):
         for item in value:
             reject_forbidden_keys(item)
+
+
+def _is_forbidden_key(key: str) -> bool:
+    tokenized = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
+    parts = [part.lower() for part in re.split(r"[^A-Za-z0-9]+", tokenized) if part]
+    normalized = "".join(parts)
+    return (
+        any(part in FORBIDDEN_KEY_TOKENS for part in parts)
+        or normalized == "apikey"
+        or key.lower() in FORBIDDEN_KEYS
+    )
 
 
 def _is_relative_to(path: Path, parent: Path) -> bool:

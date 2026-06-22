@@ -17,6 +17,12 @@ class SecurityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Api_Key"):
             reject_forbidden_keys(payload)
 
+    def test_forbidden_key_variants_are_rejected(self):
+        for key in ("secret_key", "access_token", "apiToken"):
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ValueError, key):
+                    reject_forbidden_keys({"nested": {key: "not-allowed"}})
+
     def test_path_traversal_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             base = Path(temp_dir)

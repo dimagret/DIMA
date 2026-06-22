@@ -87,6 +87,8 @@ def provision_tenant(
     business = validate_business_profile(load_json_object(business_source))
     playbook = validate_playbook(load_json_object(playbook_source))
 
+    if output_dir.exists() and not output_dir.is_dir():
+        raise ValueError(f"output path exists and is not a directory: {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
     for existing in output_dir.iterdir():
         if existing.name not in EXPECTED_FILES:

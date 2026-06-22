@@ -60,6 +60,55 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tenant_id"):
             validate_business_profile(business)
 
+    def test_business_profile_rejects_invalid_nested_structures(self):
+        invalid_profiles = [
+            ("owner", {"owner": "Dmitry"}),
+            ("owner.name", {"owner": {"name": "", "role": "owner"}}),
+            ("services", {"services": ["Consultation"]}),
+            (
+                "services.name",
+                {"services": [{"name": "", "description": "Initial service review"}]},
+            ),
+            ("business_hours", {"business_hours": ["09:00-18:00"]}),
+            ("communication_style", {"communication_style": {"tone": ""}}),
+            ("approval_policy", {"approval_policy": []}),
+        ]
+
+        for expected, updates in invalid_profiles:
+            with self.subTest(expected=expected):
+                business = dict(VALID_BUSINESS)
+                business.update(updates)
+
+                with self.assertRaisesRegex(ValueError, expected):
+                    validate_business_profile(business)
+
+    def test_business_profile_rejects_empty_required_strings(self):
+        for field in ("business_name", "vertical", "language", "timezone"):
+            with self.subTest(field=field):
+                business = dict(VALID_BUSINESS)
+                business[field] = ""
+
+                with self.assertRaisesRegex(ValueError, field):
+                    validate_business_profile(business)
+
+    def test_playbook_rejects_invalid_nested_structures(self):
+        invalid_playbooks = [
+            ("required_fields", {"required_fields": ["name", ""]}),
+            ("agents", {"agents": ["intake", ""]}),
+            ("autonomy", {"autonomy": []}),
+            ("autonomy.proposal_draft", {"autonomy": {"proposal_draft": ""}}),
+            ("followup_policy", {"followup_policy": []}),
+            ("reporting_policy", {"reporting_policy": []}),
+        ]
+
+        for expected, updates in invalid_playbooks:
+            with self.subTest(expected=expected):
+                playbook = dict(VALID_PLAYBOOK)
+                playbook.update(updates)
+
+                with self.assertRaisesRegex(ValueError, expected):
+                    validate_playbook(playbook)
+
 
 if __name__ == "__main__":
     unittest.main()

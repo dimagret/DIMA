@@ -14,6 +14,8 @@ def load_json_object(path: str | Path) -> JsonObject:
         data = json.loads(source.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
         raise ValueError(f"file not found: {source}") from exc
+    except IsADirectoryError as exc:
+        raise ValueError(f"path is a directory: {source}") from exc
     except json.JSONDecodeError as exc:
         raise ValueError(f"invalid JSON in {source}: {exc.msg}") from exc
     if not isinstance(data, dict):
