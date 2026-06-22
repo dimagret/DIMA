@@ -1,0 +1,6 @@
+# Tenant Agents: {tenant_id}
+
+- HermesOps runtime executes tenant configuration.
+- Codex changes code only through approved development tasks.
+- This package is draft-only until owner approval.
+- Configured agents: {agents}

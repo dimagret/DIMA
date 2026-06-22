@@ -1,0 +1,39 @@
+{
+  "approval_policy": {
+    "proposal": "owner_required"
+  },
+  "business_hours": {
+    "friday": "09:00-17:00",
+    "monday": "09:00-18:00",
+    "thursday": "09:00-18:00",
+    "tuesday": "09:00-18:00",
+    "wednesday": "09:00-18:00"
+  },
+  "business_name": "Demo Service",
+  "communication_style": {
+    "language": "ru",
+    "tone": "direct"
+  },
+  "language": "ru",
+  "owner": {
+    "name": "Dmitry",
+    "role": "owner"
+  },
+  "prohibited_promises": [
+    "guaranteed outcome",
+    "same-day proposal without owner review"
+  ],
+  "services": [
+    {
+      "description": "Initial service review",
+      "name": "Consultation"
+    },
+    {
+      "description": "Draft proposal for qualified leads",
+      "name": "Proposal"
+    }
+  ],
+  "tenant_id": "demo-service",
+  "timezone": "Europe/Moscow",
+  "vertical": "home_services"
+}

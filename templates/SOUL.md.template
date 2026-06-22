@@ -1,0 +1,9 @@
+# {business_name} Tenant
+
+- Tenant ID: {tenant_id}
+- Vertical: {vertical}
+- Language: {language}
+- Timezone: {timezone}
+- Process: {process_type}
+
+This package is configuration only. It is not installed into live Hermes.

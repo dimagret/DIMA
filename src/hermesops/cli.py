@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+import argparse
+import sys
+
+from .models import load_json_object
+from .provisioner import provision_tenant
+from .validation import validate_business_profile, validate_playbook
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="hermesops")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    validate = subparsers.add_parser("validate")
+    validate.add_argument("--business", required=True)
+    validate.add_argument("--playbook", required=True)
+
+    provision = subparsers.add_parser("provision")
+    provision.add_argument("--business", required=True)
+    provision.add_argument("--playbook", required=True)
+    provision.add_argument("--output", required=True)
+    return parser
+
+
+def run(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "validate":
+            validate_business_profile(load_json_object(args.business))
+            validate_playbook(load_json_object(args.playbook))
+            print("validation ok")
+            return 0
+        if args.command == "provision":
+            manifest = provision_tenant(args.business, args.playbook, args.output)
+            print(f"provision ok: {manifest['tenant_id']}")
+            return 0
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    parser.error("unknown command")
+    return 2
+
+
+def main() -> None:
+    raise SystemExit(run())
+
+
+if __name__ == "__main__":
+    main()

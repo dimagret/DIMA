@@ -1,0 +1,42 @@
+{
+  "agents": [
+    "intake",
+    "proposal"
+  ],
+  "autonomy": {
+    "approval": "owner_required",
+    "proposal_draft": "draft_only"
+  },
+  "followup_policy": {
+    "max_attempts": 3,
+    "schedule": [
+      "next_business_day",
+      "three_business_days",
+      "seven_business_days"
+    ]
+  },
+  "id": "lead-to-proposal",
+  "process_type": "lead_to_proposal",
+  "reporting_policy": {
+    "cadence": "weekly",
+    "include_stage_counts": true
+  },
+  "required_fields": [
+    "name",
+    "contact",
+    "service",
+    "budget",
+    "timeline"
+  ],
+  "stages": [
+    "intake",
+    "qualification",
+    "brief",
+    "proposal_draft",
+    "approval",
+    "followup",
+    "completed",
+    "lost"
+  ],
+  "version": "0.1"
+}

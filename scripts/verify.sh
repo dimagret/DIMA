@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+export PYTHONPATH=src
+
+python3 -m unittest discover -s tests -v
+
+while IFS= read -r shell_file; do
+  bash -n "${shell_file}"
+done < <(find . -type f -name "*.sh" | sort)
+
+git diff --check
+
+required_files=(
+  "AGENTS.md"
+  "README.md"
+  "TASK.md"
+  ".gitignore"
+  "pyproject.toml"
+  "docs/PRODUCT.md"
+  "docs/ARCHITECTURE.md"
+  "docs/MVP_SCOPE.md"
+  "docs/SECURITY.md"
+  "docs/DEPLOYMENT_MODEL.md"
+  "docs/adr/ADR-001-platform-core.md"
+  "docs/adr/ADR-002-hermes-and-codex-roles.md"
+  "docs/adr/ADR-003-first-process-archetype.md"
+  "src/hermesops/__init__.py"
+  "src/hermesops/cli.py"
+  "src/hermesops/models.py"
+  "src/hermesops/validation.py"
+  "src/hermesops/provisioner.py"
+  "src/hermesops/security.py"
+  "playbooks/lead-to-proposal/playbook.json"
+  "examples/demo-service/business.json"
+  "templates/SOUL.md.template"
+  "templates/AGENTS.md.template"
+  "scripts/verify.sh"
+  "tests/test_validation.py"
+  "tests/test_provisioner.py"
+  "tests/test_security.py"
+  "tests/test_cli.py"
+  "runtime/tenants/.gitkeep"
+)
+
+for required_file in "${required_files[@]}"; do
+  if [[ ! -f "${required_file}" ]]; then
+    echo "missing required file: ${required_file}" >&2
+    exit 1
+  fi
+done
