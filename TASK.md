@@ -96,13 +96,16 @@ revert the task branch changes before commit.
 
 - status: completed
 - branch: `agent/task-002-installer-dry-run`
-- tests: `python3 -m unittest tests.test_installer -v` passed, 24 tests
-- tests: `python3 -m unittest discover -s tests -v` passed, 48 tests
-- verify: `bash scripts/verify.sh` passed
-- manual install-plan: passed in `tempfile.TemporaryDirectory`
-- determinism: repeated install-plan hashes matched
-- runtime-root: absent after dry-run checks
-- commit: not performed
+- implementation commit: `30bb3353b54b0dd0616e69f6d42fd4cf23697181`
+- tests: 50 passed
+- final manual gate: passed
+- independent review:
+  - critical: 0
+  - major: 0
+- runtime-root created: no
+- live Hermes modified: no
 - push: not performed
 - merge: not performed
 - deploy: not performed
+- working tree after implementation commit: tracked files clean; untracked
+  `runtime/install-plans/` excluded as runtime-generated output
