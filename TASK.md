@@ -1,67 +1,108 @@
-# TASK-001
+# TASK-002
 
 ## Goal
 
-Create a minimal configurable HermesOps Platform core.
+Add a deterministic `install-plan` dry-run command for generated tenant packages.
 
 ## Scope
 
-- Accept one JSON business profile.
-- Accept one JSON process playbook.
-- Validate required structure and safety constraints.
-- Generate a deterministic tenant configuration package.
+- Read one tenant package produced by TASK-001.
+- Validate the package without installing it into live Hermes.
+- Write deterministic `INSTALL_PLAN.json` and `ROLLBACK_PLAN.json` files.
+- Keep all CLI paths bound to the real Git repository root.
 - Use Python 3.11 standard library only.
+
+## Install-Plan Contract
+
+Command:
+
+```text
+python3 -m hermesops.cli install-plan \
+  --package runtime/tenants/<tenant_id> \
+  --runtime-root runtime/sandbox-root \
+  --output runtime/install-plans/<tenant_id>
+```
+
+Package contract:
+
+- Package contains exactly five files:
+  `AGENTS.md`, `BUSINESS_PROFILE.json`, `INSTALL_MANIFEST.json`, `PLAYBOOK.json`,
+  and `SOUL.md`.
+- Missing files, extra files, hidden files, and directories are rejected.
+- Any symlink inside the package or in the package/runtime/output path is rejected.
+- `INSTALL_MANIFEST.json` must contain a valid `tenant_id` and matching hashes for
+  the generated payload files.
+
+Path and destination contract:
+
+- Relative CLI paths are resolved from the real Git repository root, not the
+  process working directory.
+- Absolute paths, traversal, home expansion, and symlink escapes are rejected.
+- Existing tenant destination returns a controlled `destination_exists` error.
+- The command must not create or modify `--runtime-root`.
+
+Output contract:
+
+- `INSTALL_PLAN.json` contains explicit operations:
+  `create_directory` followed by deterministic `copy_file` operations.
+- `ROLLBACK_PLAN.json` contains reverse operations:
+  deterministic `remove_file` operations followed by `remove_directory`.
+- Updating an existing output directory is transactional: it must not leave mixed
+  versions of `INSTALL_PLAN.json` and `ROLLBACK_PLAN.json`.
+- Expected `OSError` failures return a controlled CLI `error:` message without a
+  traceback.
+- Repeated runs with identical inputs produce identical plan hashes.
 
 ## Out Of Scope
 
-- Business agent behavior.
-- Real customer integrations.
-- FastAPI, PostgreSQL, Redis, or third-party libraries.
+- Installing files into live Hermes.
+- Creating or mutating a real runtime tenant destination.
 - Network calls.
 - Production deploy.
-- Installing packages into live Hermes.
+- Third-party dependencies.
 
 ## Constraints
 
 - CLI uses `argparse`.
 - Tests use `unittest`.
-- Configuration format is JSON.
-- Generated files must not contain current time.
-- Same inputs must produce identical output.
+- JSON output is canonical and deterministic.
 - Do not change `~/.hermes` or `~/.codex`.
+- Do not create persistent `review-smoke` artifacts; dynamic checks use
+  `tempfile.TemporaryDirectory`.
 
 ## Done Criteria
 
-- Required project structure exists.
-- Validation rejects missing fields, invalid tenant ids, unsafe paths, and
-  forbidden keys.
-- Provision creates only the expected tenant files.
-- Manifest includes input hashes, generated file hashes, and source paths.
-- Manual validate and provision commands work.
+- Regression tests cover all confirmed TASK-002 major findings.
+- Manual `install-plan` writes only plan files under
+  `runtime/install-plans/demo-service`.
+- `runtime-root` is absent after dry-run checks.
 - `scripts/verify.sh` passes.
 
 ## Checks
 
+- `python3 -m unittest tests.test_installer -v`
 - `python3 -m unittest discover -s tests -v`
-- `bash -n scripts/verify.sh`
+- `bash scripts/verify.sh`
 - `git diff --check`
-- Manual `validate`
-- Manual `provision`
-- Repeated provision determinism check
+- Manual `install-plan`
+- Repeated install-plan determinism check
 
 ## Rollback
 
-Remove generated tenant output under `runtime/tenants/<tenant_id>` and revert
-the task branch changes before commit.
+Remove generated install-plan output under `runtime/install-plans/<tenant_id>` and
+revert the task branch changes before commit.
 
 ## Actual Result
 
 - status: completed
-- commit: 96c403028b87a993a6e64c6ea540d8cdeece34fc
-- commit message: feat: add configurable HermesOps tenant provisioner
-- tests: 24 passed
-- independent review: no remaining critical or major findings
+- branch: `agent/task-002-installer-dry-run`
+- tests: `python3 -m unittest tests.test_installer -v` passed, 24 tests
+- tests: `python3 -m unittest discover -s tests -v` passed, 48 tests
+- verify: `bash scripts/verify.sh` passed
+- manual install-plan: passed in `tempfile.TemporaryDirectory`
+- determinism: repeated install-plan hashes matched
+- runtime-root: absent after dry-run checks
+- commit: not performed
 - push: not performed
 - merge: not performed
 - deploy: not performed
-- working tree after commit: clean

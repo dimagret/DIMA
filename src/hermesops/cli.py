@@ -4,6 +4,7 @@ import argparse
 import sys
 
 from .models import load_json_object
+from .installer import create_install_plan
 from .provisioner import provision_tenant
 from .validation import validate_business_profile, validate_playbook
 
@@ -20,6 +21,11 @@ def build_parser() -> argparse.ArgumentParser:
     provision.add_argument("--business", required=True)
     provision.add_argument("--playbook", required=True)
     provision.add_argument("--output", required=True)
+
+    install_plan = subparsers.add_parser("install-plan")
+    install_plan.add_argument("--package", required=True)
+    install_plan.add_argument("--runtime-root", required=True)
+    install_plan.add_argument("--output", required=True)
     return parser
 
 
@@ -36,7 +42,11 @@ def run(argv: list[str] | None = None) -> int:
             manifest = provision_tenant(args.business, args.playbook, args.output)
             print(f"provision ok: {manifest['tenant_id']}")
             return 0
-    except ValueError as exc:
+        if args.command == "install-plan":
+            plan = create_install_plan(args.package, args.runtime_root, args.output)
+            print(f"install plan ok: {plan['tenant_id']}")
+            return 0
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     parser.error("unknown command")

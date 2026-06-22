@@ -30,6 +30,7 @@ required_files=(
   "src/hermesops/models.py"
   "src/hermesops/validation.py"
   "src/hermesops/provisioner.py"
+  "src/hermesops/installer.py"
   "src/hermesops/security.py"
   "playbooks/lead-to-proposal/playbook.json"
   "examples/demo-service/business.json"
@@ -38,9 +39,12 @@ required_files=(
   "scripts/verify.sh"
   "tests/test_validation.py"
   "tests/test_provisioner.py"
+  "tests/test_installer.py"
   "tests/test_security.py"
   "tests/test_cli.py"
   "runtime/tenants/.gitkeep"
+  "runtime/install-plans/demo-service/INSTALL_PLAN.json"
+  "runtime/install-plans/demo-service/ROLLBACK_PLAN.json"
 )
 
 for required_file in "${required_files[@]}"; do
