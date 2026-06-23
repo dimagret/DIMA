@@ -12,4 +12,6 @@ runtime/tenants/*
 runtime/install-plans/
 runtime/sandbox-root/
 runtime/process-runs/
+runtime/shadow-previews/
+runtime/shadow-events/
 runtime/task*-gate.*/

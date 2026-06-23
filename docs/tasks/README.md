@@ -8,3 +8,8 @@ Task contract lifecycle:
 3. Historical regression tests read only the archived task file.
 4. Historical task files are immutable after completion.
 5. A new task must not break regression tests for previous tasks.
+
+Archived tasks:
+
+- `TASK-003.md`
+- `TASK-004.md`

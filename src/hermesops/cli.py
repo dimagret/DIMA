@@ -7,6 +7,7 @@ from .models import load_json_object
 from .installer import apply_install_plan, create_install_plan, rollback_install
 from .process_engine import run_process
 from .provisioner import provision_tenant
+from .shadow_adapter import apply_owner_decision, generate_shadow_preview
 from .validation import validate_business_profile, validate_playbook
 
 
@@ -38,6 +39,16 @@ def build_parser() -> argparse.ArgumentParser:
     process_run.add_argument("--tenant-root", required=True)
     process_run.add_argument("--event", required=True)
     process_run.add_argument("--workspace", required=True)
+
+    shadow_preview = subparsers.add_parser("shadow-preview")
+    shadow_preview.add_argument("--workspace", required=True)
+    shadow_preview.add_argument("--output", required=True)
+
+    owner_decision = subparsers.add_parser("owner-decision")
+    owner_decision.add_argument("--workspace", required=True)
+    owner_decision.add_argument("--preview-dir", required=True)
+    owner_decision.add_argument("--decision", required=True)
+    owner_decision.add_argument("--output-event", required=True)
     return parser
 
 
@@ -72,6 +83,22 @@ def run(argv: list[str] | None = None) -> int:
                 print("duplicate_event_ignored")
             else:
                 print(f"process run ok: {result['event_id']} {result['status']}")
+            return 0
+        if args.command == "shadow-preview":
+            result = generate_shadow_preview(args.workspace, args.output)
+            print(f"shadow preview ok: {result['preview_id']}")
+            return 0
+        if args.command == "owner-decision":
+            result = apply_owner_decision(
+                args.workspace,
+                args.preview_dir,
+                args.decision,
+                args.output_event,
+            )
+            if result.get("message") == "duplicate_decision_ignored":
+                print("duplicate_decision_ignored")
+            else:
+                print(f"owner decision ok: {result['event_id']}")
             return 0
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

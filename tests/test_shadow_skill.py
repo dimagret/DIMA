@@ -1,0 +1,49 @@
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SKILL = REPO_ROOT / "integrations/hermes/hermesops-shadow/SKILL.md"
+
+
+class ShadowSkillTests(unittest.TestCase):
+    def test_skill_source_exists_and_contains_required_commands(self):
+        text = SKILL.read_text(encoding="utf-8")
+
+        self.assertIn("shadow-preview", text)
+        self.assertIn("owner-decision", text)
+        self.assertIn("process-run", text)
+        self.assertIn("explicit owner", text.lower())
+        self.assertIn("runtime/", text)
+
+    def test_skill_source_contains_only_sandbox_workflow(self):
+        text = SKILL.read_text(encoding="utf-8").lower()
+
+        self.assertIn("do not execute action_plan", text)
+        self.assertIn("do not send messages to clients", text)
+        self.assertIn("do not install", text)
+        self.assertIn("codex", text)
+        self.assertNotIn("claude code", text)
+
+    def test_skill_source_excludes_forbidden_operations(self):
+        text = SKILL.read_text(encoding="utf-8").lower()
+        forbidden = [
+            "sudo",
+            "rm -rf",
+            "curl",
+            "wget",
+            "ssh",
+            "git push",
+            "hermes gateway",
+            "~/.hermes",
+            "telegram api",
+            "sendmessage",
+            "network call",
+            "commit",
+            "merge",
+            "deploy",
+        ]
+
+        for token in forbidden:
+            with self.subTest(token=token):
+                self.assertNotIn(token, text)

@@ -151,13 +151,13 @@ class ProcessScenario:
 
 class ProcessEngineTests(unittest.TestCase):
     def test_task_md_contains_task_004_contract(self):
-        task = (REPO_ROOT / "TASK.md").read_text(encoding="utf-8")
+        task = (REPO_ROOT / "docs/tasks/TASK-004.md").read_text(encoding="utf-8")
 
         self.assertIn("# TASK-004", task)
         self.assertIn("Lead-to-Proposal sandbox process engine", task)
         self.assertIn("process-run", task)
         self.assertIn("Actual Result", task)
-        self.assertIn("pending", task)
+        self.assertIn("status: completed", task)
 
     def test_valid_new_request_creates_four_outputs(self):
         scenario = ProcessScenario.create()
