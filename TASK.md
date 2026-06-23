@@ -89,4 +89,34 @@ process-level non-blocking `fcntl.flock` lock at:
 
 ## Actual Result
 
-pending
+- status: completed
+- pending: none
+- implementation commit: `768bdb9c8a5b587637fa80bcf495b37cdc34c63a`
+- tests: 137 passed
+- independent review:
+  - critical: 0
+  - major: 0
+  - minor: 0
+- tenant verifier contract: verified
+- state machine: verified
+- event idempotency: verified
+- process locking: verified
+- atomic snapshot writes: verified
+- deterministic provider: verified
+- external side effects: none
+- network calls: none
+- live Hermes modified: no
+- push: not performed
+- merge: not performed
+- deploy: not performed
+
+## Known Limitations
+
+- sandbox-only
+- one lead per workspace
+- one process archetype
+- deterministic provider instead of LLM
+- action plan is not executed
+- approval requests are not sent to a real owner
+- no Telegram adapter
+- no CRM or database
