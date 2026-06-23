@@ -65,25 +65,14 @@ PYTHONPATH=src python3 -m hermesops.cli owner-decision \
   - critical: 0
   - major: 0
   - minor: 0
+- sensitive preview sanitization: verified
 - owner decision idempotency: verified
 - process event idempotency: verified
 - stale preview protection: verified
-- dynamic followup options: verified
-- atomic preview output: verified
-- workspace remained unchanged: verified
-- presentation sanitization: verified
-- sensitive-content probes: passed
-- unsafe-command probes: passed
-- benign-value false-positive probes: passed
-- preview_content_redacted: verified
-- skill source: created but not installed
-- Telegram API calls: none
-- client-facing side effects: none
-- network calls: none
+- workspace immutability: verified
+- Telegram/API side effects: none
 - live Hermes modified: no
-- push: not performed
-- merge: not performed
-- deploy: not performed
+- push/merge/deploy: not performed
 
 ## Known Limitations
 
