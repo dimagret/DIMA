@@ -57,12 +57,41 @@ PYTHONPATH=src python3 -m hermesops.cli owner-decision \
 
 ## Actual Result
 
-pending
+- status: completed
+- pending items: none
+- implementation commit: 4237494bffd4e0e07009e000799602be4501e8f6
+- tests: 164 passed
+- independent review:
+  - critical: 0
+  - major: 0
+  - minor: 0
+- owner decision idempotency: verified
+- process event idempotency: verified
+- stale preview protection: verified
+- dynamic followup options: verified
+- atomic preview output: verified
+- workspace remained unchanged: verified
+- presentation sanitization: verified
+- sensitive-content probes: passed
+- unsafe-command probes: passed
+- benign-value false-positive probes: passed
+- preview_content_redacted: verified
+- skill source: created but not installed
+- Telegram API calls: none
+- client-facing side effects: none
+- network calls: none
+- live Hermes modified: no
+- push: not performed
+- merge: not performed
+- deploy: not performed
 
 ## Known Limitations
 
+- shadow-only
 - sandbox-only
-- one process archetype
-- preview and owner decision only
-- no live Hermes installation
-- no Telegram API
+- deterministic provider instead of LLM
+- callbacks remain data, not Telegram handlers
+- ACTION_PLAN is not executed
+- client messages are not sent
+- skill is not installed in live Hermes
+- no CRM or database integration
