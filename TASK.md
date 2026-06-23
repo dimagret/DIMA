@@ -67,27 +67,35 @@ Shadow preview:
 
 ## Actual Result
 
-- status: completed locally
-- implementation:
-  - process engine resolves owner decisions into `approved` or `rejected` approval records;
-  - resolved records include `decision_event_id` and `decided_at`;
-  - `PROCESS_STATE.pending_approval` is `null` after owner decisions;
-  - approved `send_proposal` actions do not require repeated approval;
-  - shadow preview fails closed with `approval_state_inconsistent` on cross-file approval contradictions.
-- tests:
-  - process engine approval contract tests pass;
-  - shadow approval consistency tests pass;
-  - full regression suite passes;
-  - `scripts/verify.sh` passes.
-- existing runtime workspace:
-  - `lead-0001` was not manually edited;
-  - current inconsistent `lead-0001` preview generation fails closed with `approval_state_inconsistent`.
-- git operations:
-  - commit, push, merge, PR, and deploy were not performed.
+- status: completed;
+- implementation commit: 30126bf56540a54bb5de4da9280a7e222d46db7e;
+- tests: 172 passed;
+- acceptance lead: lead-0002;
+- independent review:
+  - critical: 0;
+  - major: 0;
+  - minor: 0;
+- pending approval before decision: verified;
+- pending_approval cleared after decision: verified;
+- approval record resolved: verified;
+- decision_event_id and decided_at: verified;
+- send_proposal requires_approval=false: verified;
+- followup preview flags: verified;
+- followup callback options: verified;
+- duplicate owner event idempotency: verified;
+- inconsistent lead-0001 fails closed: verified;
+- ACTION_PLAN execution: not performed;
+- client messages: not sent;
+- Telegram API calls: none;
+- live Hermes modified: no;
+- push: not performed;
+- merge: not performed;
+- deploy: not performed.
 
 ## Known Limitations
 
-- existing `lead-0001` runtime workspace is not manually repaired by this task;
-- old inconsistent preview/workspace should fail closed until regenerated from a consistent process state;
-- successful pilot continuation should use a new `lead-0002` workspace;
-- shadow remains sandbox-only and does not execute actions.
+- sandbox/shadow-only;
+- existing inconsistent `lead-0001` is intentionally not migrated;
+- actions only planned;
+- no client-facing execution;
+- no CRM or production integration.
