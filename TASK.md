@@ -1,111 +1,90 @@
-# TASK-002
+# TASK-003
+
+## Title
+
+Sandbox tenant installer and verified rollback
 
 ## Goal
 
-Add a deterministic `install-plan` dry-run command for generated tenant packages.
+Apply generated tenant install plans into an isolated runtime root and provide a
+verified rollback path that can recover safely from interrupted operations.
 
-## Scope
+## Required Commands
 
-- Read one tenant package produced by TASK-001.
-- Validate the package without installing it into live Hermes.
-- Write deterministic `INSTALL_PLAN.json` and `ROLLBACK_PLAN.json` files.
-- Keep all CLI paths bound to the real Git repository root.
-- Use Python 3.11 standard library only.
+- `install-apply --plan-dir`
+- `rollback-apply --plan-dir`
 
-## Install-Plan Contract
+## Required Capabilities
 
-Command:
+- `fcntl locking` for tenant-level mutual exclusion at
+  `runtime-root/.locks/<tenant_id>.lock`.
+- `staging` before mutating the tenant destination.
+- `atomic install` into the sandbox runtime root.
+- `deterministic receipt` written after a verified install.
+- `rollback preflight` before any rollback mutation.
+- `quarantine recovery` for rolled-back tenant payloads.
 
-```text
-python3 -m hermesops.cli install-plan \
-  --package runtime/tenants/<tenant_id> \
-  --runtime-root runtime/sandbox-root \
-  --output runtime/install-plans/<tenant_id>
-```
+## First Remediation Stage
 
-Package contract:
+- Replace stale file-existence locks with a shared `fcntl.flock` context manager.
+- Ensure `install-apply --plan-dir` and `rollback-apply --plan-dir` use the same
+  tenant lock path and lock implementation.
+- Keep inactive lock files from blocking future operations.
+- Preserve controlled CLI errors without tracebacks.
 
-- Package contains exactly five files:
-  `AGENTS.md`, `BUSINESS_PROFILE.json`, `INSTALL_MANIFEST.json`, `PLAYBOOK.json`,
-  and `SOUL.md`.
-- Missing files, extra files, hidden files, and directories are rejected.
-- Any symlink inside the package or in the package/runtime/output path is rejected.
-- `INSTALL_MANIFEST.json` must contain a valid `tenant_id` and matching hashes for
-  the generated payload files.
+## Second Remediation Stage
 
-Path and destination contract:
+- Copy install payloads into `runtime-root/.staging/` before creating the final
+  tenant destination.
+- Keep staging and destination on the same filesystem.
+- Flush, fsync, and sha256-verify every staged file.
+- Write and fsync `INSTALL_RECEIPT.json` in staging.
+- Create the final destination only with `os.replace(staging_tenant, destination)`.
+- Fsync the destination parent directory after replacement.
+- Clean staging and leave destination absent for every pre-replace failure.
 
-- Relative CLI paths are resolved from the real Git repository root, not the
-  process working directory.
-- Absolute paths, traversal, home expansion, and symlink escapes are rejected.
-- Existing tenant destination returns a controlled `destination_exists` error.
-- The command must not create or modify `--runtime-root`.
+## Third Remediation Stage
 
-Output contract:
+- Add an internal test-only `after_install_replace` failure point that is not
+  exposed through CLI arguments.
+- Before install, compute the deterministic post-replace quarantine path:
+  `runtime-root/.quarantine/install-<tenant_id>-<installation_fingerprint>`.
+- Reject an existing install quarantine path with controlled `quarantine_exists`
+  before creating staging or mutating destination.
+- If failure occurs after successful `os.replace(staging_tenant, destination)`,
+  move the full live destination to the computed quarantine path using one
+  `os.replace(destination, quarantine_path)`.
+- Leave the live destination absent and keep quarantine for manual recovery.
+- Return controlled `install_recovery_required` with the relative quarantine path.
+- Preserve tenant lock release and CLI errors without tracebacks.
 
-- `INSTALL_PLAN.json` contains explicit operations:
-  `create_directory` followed by deterministic `copy_file` operations.
-- `ROLLBACK_PLAN.json` contains reverse operations:
-  deterministic `remove_file` operations followed by `remove_directory`.
-- Updating an existing output directory is transactional: it must not leave mixed
-  versions of `INSTALL_PLAN.json` and `ROLLBACK_PLAN.json`.
-- Expected `OSError` failures return a controlled CLI `error:` message without a
-  traceback.
-- Repeated runs with identical inputs produce identical plan hashes.
+## Out Of Scope For This Stage
 
-## Out Of Scope
-
-- Installing files into live Hermes.
-- Creating or mutating a real runtime tenant destination.
-- Network calls.
 - Production deploy.
+- Network calls.
 - Third-party dependencies.
-
-## Constraints
-
-- CLI uses `argparse`.
-- Tests use `unittest`.
-- JSON output is canonical and deterministic.
-- Do not change `~/.hermes` or `~/.codex`.
-- Do not create persistent `review-smoke` artifacts; dynamic checks use
-  `tempfile.TemporaryDirectory`.
-
-## Done Criteria
-
-- Regression tests cover all confirmed TASK-002 major findings.
-- Manual `install-plan` writes only plan files under
-  `runtime/install-plans/demo-service`.
-- `runtime-root` is absent after dry-run checks.
-- `scripts/verify.sh` passes.
 
 ## Checks
 
+- `python3 -m unittest tests.test_locking -v`
 - `python3 -m unittest tests.test_installer -v`
-- `python3 -m unittest discover -s tests -v`
 - `bash scripts/verify.sh`
 - `git diff --check`
-- Manual `install-plan`
-- Repeated install-plan determinism check
-
-## Rollback
-
-Remove generated install-plan output under `runtime/install-plans/<tenant_id>` and
-revert the task branch changes before commit.
 
 ## Actual Result
 
 - status: completed
-- branch: `agent/task-002-installer-dry-run`
-- implementation commit: `30bb3353b54b0dd0616e69f6d42fd4cf23697181`
-- tests: 50 passed
-- final manual gate: passed
-- independent review:
+- implementation commit: `cbf238135c5cb9e70f2390bdf7927fbc86ac7238`
+- tests: 77 passed
+- blocking review:
   - critical: 0
   - major: 0
-- runtime-root created: no
+- fcntl locking: verified
+- atomic staging install: verified
+- post-replace install quarantine: verified
+- rollback conflict detection: verified
+- rollback unknown-file detection: verified
 - live Hermes modified: no
 - push: not performed
 - merge: not performed
 - deploy: not performed
-- working tree after implementation commit: tracked files clean; untracked
-  `runtime/install-plans/` excluded as runtime-generated output
