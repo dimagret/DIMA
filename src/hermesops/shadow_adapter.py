@@ -105,6 +105,7 @@ def _read_workspace_snapshot(workspace: Path) -> dict[str, Any]:
     state = load_json_object(workspace / "PROCESS_STATE.json")
     action_plan = load_json_object(workspace / "ACTION_PLAN.json")
     approvals = load_json_object(workspace / "APPROVAL_REQUESTS.json")
+    _validate_approval_state(state, action_plan, approvals)
     reject_forbidden_keys(state.get("brief", {}).get("fields", {}))
     return {
         "state": state,
@@ -221,6 +222,48 @@ def _pending_approvals(approvals_doc: dict[str, Any]) -> list[dict[str, Any]]:
     return approvals
 
 
+def _validate_approval_state(state: dict[str, Any], action_plan: dict[str, Any], approvals_doc: dict[str, Any]) -> None:
+    status = state.get("status")
+    proposal = state.get("proposal")
+    proposal = proposal if isinstance(proposal, dict) else {}
+    proposal_status = proposal.get("approval_status")
+    proposal_approval_id = proposal.get("approval_id")
+    state_pending = state.get("pending_approval")
+    pending_records = [approval for approval in approvals_doc.get("approvals", []) if approval.get("status") == "pending"]
+
+    if status == "awaiting_approval":
+        if proposal_status != "pending" or not isinstance(state_pending, dict) or len(pending_records) != 1:
+            raise ValueError("approval_state_inconsistent")
+        pending = pending_records[0]
+        if (
+            pending.get("approval_id") != state_pending.get("approval_id")
+            or pending.get("approval_id") != proposal_approval_id
+            or pending.get("proposal_id") != proposal.get("draft_id")
+            or state_pending.get("status") != "pending"
+        ):
+            raise ValueError("approval_state_inconsistent")
+    else:
+        if state_pending is not None:
+            raise ValueError("approval_state_inconsistent")
+        if pending_records:
+            raise ValueError("approval_state_inconsistent")
+
+    if proposal_status == "approved":
+        for action in action_plan.get("actions", []):
+            if action.get("type") == "send_proposal" and action.get("requires_approval"):
+                raise ValueError("approval_state_inconsistent")
+
+
+def _has_approved_decision(action: dict[str, Any], approvals_doc: dict[str, Any]) -> bool:
+    approval_id = action.get("approval_id")
+    if not approval_id:
+        return False
+    for approval in approvals_doc.get("approvals", []):
+        if approval.get("approval_id") == approval_id and approval.get("status") == "approved":
+            return True
+    return False
+
+
 def _risk_flags(state: dict[str, Any], action_plan: dict[str, Any], approvals_doc: dict[str, Any]) -> list[str]:
     flags: list[str] = []
     if not state.get("brief", {}).get("complete"):
@@ -229,7 +272,10 @@ def _risk_flags(state: dict[str, Any], action_plan: dict[str, Any], approvals_do
         flags.append("unsupported_service")
     if _pending_approvals(approvals_doc):
         flags.append("pending_owner_approval")
-    if any(action.get("requires_approval") for action in action_plan.get("actions", [])):
+    if any(
+        action.get("requires_approval") and not _has_approved_decision(action, approvals_doc)
+        for action in action_plan.get("actions", [])
+    ):
         flags.append("unapproved_external_action")
     if state.get("status") == "followup":
         flags.append("followup_pending")

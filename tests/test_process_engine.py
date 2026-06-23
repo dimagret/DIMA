@@ -52,6 +52,13 @@ def process_file_hashes(workspace: Path) -> dict[str, str]:
     }
 
 
+def process_file_bytes(workspace: Path) -> dict[str, bytes]:
+    return {
+        path.name: path.read_bytes()
+        for path in sorted(workspace.iterdir())
+    }
+
+
 def tenant_file_hash(path: Path) -> str:
     return sha256(path.read_bytes()).hexdigest()
 
@@ -246,6 +253,33 @@ class ProcessEngineTests(unittest.TestCase):
         self.assertEqual(state["proposal"]["approval_status"], "approved")
         self.assertEqual(state["followup"]["attempts_sent"], 0)
 
+    def test_owner_approved_resolves_pending_approval_contract(self):
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        event = base_event(
+            "evt-0002",
+            "owner_approved",
+            {"approval_id": "approval-lead-0001-001"},
+        )
+
+        scenario.run(event)
+
+        state = scenario.state()
+        approval = scenario.approvals()["approvals"][0]
+        action = scenario.action_plan()["actions"][0]
+        self.assertEqual(state["status"], "followup")
+        self.assertEqual(state["proposal"]["approval_status"], "approved")
+        self.assertIn("pending_approval", state)
+        self.assertIsNone(state["pending_approval"])
+        self.assertEqual(approval["approval_id"], "approval-lead-0001-001")
+        self.assertEqual(approval["status"], "approved")
+        self.assertEqual(approval["decision_event_id"], event["event_id"])
+        self.assertEqual(approval["decided_at"], event["occurred_at"])
+        self.assertEqual(action["type"], "send_proposal")
+        self.assertEqual(action["status"], "planned")
+        self.assertFalse(action["requires_approval"])
+        self.assertEqual(action["approval_id"], "approval-lead-0001-001")
+
     def test_owner_rejected_needs_changes_returns_to_collecting_brief(self):
         scenario = ProcessScenario.create()
         scenario.run(new_request())
@@ -266,6 +300,30 @@ class ProcessEngineTests(unittest.TestCase):
         self.assertEqual(state["proposal"]["approval_status"], "rejected")
         self.assertEqual(state["proposal"]["next_revision"], 2)
 
+    def test_owner_rejected_needs_changes_resolves_pending_approval_contract(self):
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        event = base_event(
+            "evt-0002",
+            "owner_rejected",
+            {
+                "approval_id": "approval-lead-0001-001",
+                "reason_code": "needs_changes",
+            },
+        )
+
+        scenario.run(event)
+
+        state = scenario.state()
+        approval = scenario.approvals()["approvals"][0]
+        self.assertEqual(state["status"], "collecting_brief")
+        self.assertIn("pending_approval", state)
+        self.assertIsNone(state["pending_approval"])
+        self.assertEqual(approval["approval_id"], "approval-lead-0001-001")
+        self.assertEqual(approval["status"], "rejected")
+        self.assertEqual(approval["decision_event_id"], event["event_id"])
+        self.assertEqual(approval["decided_at"], event["occurred_at"])
+
     def test_owner_rejected_not_a_fit_loses_process(self):
         scenario = ProcessScenario.create()
         scenario.run(new_request())
@@ -284,6 +342,31 @@ class ProcessEngineTests(unittest.TestCase):
         state = scenario.state()
         self.assertEqual(state["status"], "lost")
         self.assertEqual(state["lost_reason"], "owner_not_a_fit")
+
+    def test_owner_rejected_not_a_fit_resolves_pending_approval_contract(self):
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        event = base_event(
+            "evt-0002",
+            "owner_rejected",
+            {
+                "approval_id": "approval-lead-0001-001",
+                "reason_code": "not_a_fit",
+            },
+        )
+
+        scenario.run(event)
+
+        state = scenario.state()
+        approval = scenario.approvals()["approvals"][0]
+        self.assertEqual(state["status"], "lost")
+        self.assertEqual(state["lost_reason"], "owner_not_a_fit")
+        self.assertIn("pending_approval", state)
+        self.assertIsNone(state["pending_approval"])
+        self.assertEqual(approval["approval_id"], "approval-lead-0001-001")
+        self.assertEqual(approval["status"], "rejected")
+        self.assertEqual(approval["decision_event_id"], event["event_id"])
+        self.assertEqual(approval["decided_at"], event["occurred_at"])
 
     def test_followup_client_accept_completes_process(self):
         scenario = ProcessScenario.create()
@@ -385,6 +468,20 @@ class ProcessEngineTests(unittest.TestCase):
         self.assertEqual(result["message"], "duplicate_event_ignored")
         self.assertEqual(before, process_file_hashes(scenario.base / scenario.workspace))
         self.assertEqual(len(scenario.audit_lines()), 1)
+
+    def test_duplicate_owner_approved_event_does_not_change_outputs(self):
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        event = base_event("evt-0002", "owner_approved", {"approval_id": "approval-lead-0001-001"})
+        scenario.run(event)
+        before = process_file_bytes(scenario.base / scenario.workspace)
+        before_audit = scenario.audit_lines()
+
+        result = scenario.run(event)
+
+        self.assertEqual(result["message"], "duplicate_event_ignored")
+        self.assertEqual(before, process_file_bytes(scenario.base / scenario.workspace))
+        self.assertEqual(before_audit, scenario.audit_lines())
 
     def test_duplicate_event_different_hash_is_rejected(self):
         scenario = ProcessScenario.create()

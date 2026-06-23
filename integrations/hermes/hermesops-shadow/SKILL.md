@@ -1,3 +1,14 @@
+---
+name: hermesops-shadow
+description: Generate and review HermesOps shadow-mode previews and create explicit owner-decision events in the repository sandbox without executing actions or contacting clients.
+version: 1.0.0
+platforms: [linux]
+metadata:
+  hermes:
+    category: automation
+    tags: [hermesops, shadow-mode, approvals, sandbox]
+---
+
 # HermesOps Shadow Adapter Skill
 
 Use this source only for sandbox owner preview workflows inside this

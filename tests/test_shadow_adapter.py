@@ -51,6 +51,25 @@ def output_texts(output: Path) -> dict[str, str]:
     return {name: (output / name).read_text(encoding="utf-8") for name in EXPECTED_PREVIEW_FILES}
 
 
+def approval_record(approval_id: str = "approval-lead-0001-001", status: str = "pending") -> dict:
+    return {
+        "approval_id": approval_id,
+        "proposal_id": "draft-lead-0001-001",
+        "status": status,
+        "payload": {
+            "proposal": {
+                "approval_id": approval_id,
+                "approval_status": status,
+                "draft_id": "draft-lead-0001-001",
+                "request_id": "proposal-request-lead-0001-001",
+                "revision": 1,
+                "summary": "Deterministic sandbox proposal draft.",
+                "title": "Proposal for Consultation",
+            }
+        },
+    }
+
+
 def write_decision(path: Path, preview: dict, option: str, approval_id: str | None = None, decision_id: str = "decision-0001") -> dict:
     decision = {
         "schema_version": 1,
@@ -76,14 +95,14 @@ class ShadowAdapterTests(unittest.TestCase):
         with repository_cwd(scenario.base):
             return fn(*args)
 
-    def test_current_task_md_contains_task_005_contract(self):
+    def test_current_task_md_contains_task_006_contract(self):
         task = (REPO_ROOT / "TASK.md").read_text(encoding="utf-8")
 
-        self.assertIn("# TASK-005", task)
-        self.assertIn("Hermes shadow mode preview and owner decision adapter", task)
-        self.assertIn("shadow-preview", task)
-        self.assertIn("owner-decision", task)
-        self.assertIn("pending", task)
+        self.assertIn("# TASK-006", task)
+        self.assertIn("Approval consistency blocker fix", task)
+        self.assertIn("approval_state_inconsistent", task)
+        self.assertIn("PROCESS_STATE.pending_approval = null", task)
+        self.assertIn("lead-0001", task)
 
     def test_historical_task_004_was_restored_from_git_object(self):
         task = (REPO_ROOT / "docs/tasks/TASK-004.md").read_text(encoding="utf-8")
@@ -323,6 +342,143 @@ class ShadowAdapterTests(unittest.TestCase):
         terminal.run(base_event("evt-0002", "client_declined", {"reason_code": "too_expensive"}))
         self.run_preview(terminal, generate_shadow_preview, terminal.workspace, "runtime/shadow-previews/demo-service/lead-0001")
         self.assertEqual(options_json(terminal.base / "runtime/shadow-previews/demo-service/lead-0001")["options"], [])
+
+    def test_awaiting_approval_preview_requires_matching_pending_approval(self):
+        from hermesops.shadow_adapter import generate_shadow_preview
+
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+
+        self.run_preview(scenario, generate_shadow_preview, scenario.workspace, "runtime/shadow-previews/demo-service/lead-0001")
+
+        preview = preview_json(scenario.base / "runtime/shadow-previews/demo-service/lead-0001")
+        options = options_json(scenario.base / "runtime/shadow-previews/demo-service/lead-0001")["options"]
+        state = scenario.state()
+        approvals = scenario.approvals()["approvals"]
+        self.assertEqual(state["status"], "awaiting_approval")
+        self.assertEqual(state["proposal"]["approval_status"], "pending")
+        self.assertIsNotNone(state["pending_approval"])
+        self.assertEqual(1, len([approval for approval in approvals if approval["status"] == "pending"]))
+        self.assertEqual(state["pending_approval"]["approval_id"], approvals[0]["approval_id"])
+        self.assertEqual(preview["pending_approvals"], [{"approval_id": "approval-lead-0001-001", "proposal_id": "draft-lead-0001-001", "status": "pending"}])
+        self.assertIn("approve", [option["option"] for option in options])
+        self.assertIn("reject_needs_changes", [option["option"] for option in options])
+        self.assertIn("reject_not_a_fit", [option["option"] for option in options])
+
+    def test_approved_followup_preview_has_only_followup_approval_flags_and_options(self):
+        from hermesops.shadow_adapter import generate_shadow_preview
+
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        scenario.run(base_event("evt-0002", "owner_approved", {"approval_id": "approval-lead-0001-001"}))
+
+        self.run_preview(scenario, generate_shadow_preview, scenario.workspace, "runtime/shadow-previews/demo-service/lead-0001")
+
+        preview = preview_json(scenario.base / "runtime/shadow-previews/demo-service/lead-0001")
+        options = [option["option"] for option in options_json(scenario.base / "runtime/shadow-previews/demo-service/lead-0001")["options"]]
+        self.assertNotIn("pending_owner_approval", preview["risk_flags"])
+        self.assertNotIn("unapproved_external_action", preview["risk_flags"])
+        self.assertIn("followup_pending", preview["risk_flags"])
+        self.assertEqual(options, ["mark_client_declined", "trigger_followup_due"])
+        self.assertNotIn("approve", options)
+        self.assertNotIn("reject_needs_changes", options)
+        self.assertNotIn("reject_not_a_fit", options)
+
+    def test_inconsistent_approval_state_fails_closed(self):
+        from hermesops.shadow_adapter import generate_shadow_preview
+
+        def assert_inconsistent(mutator):
+            scenario = ProcessScenario.create()
+            scenario.run(new_request())
+            scenario.run(base_event("evt-0002", "owner_approved", {"approval_id": "approval-lead-0001-001"}))
+            workspace = scenario.base / scenario.workspace
+            output = scenario.base / "runtime/shadow-previews/demo-service/lead-0001"
+            mutator(scenario)
+            before_workspace = workspace_hashes(workspace)
+
+            with self.assertRaisesRegex(ValueError, "approval_state_inconsistent"):
+                self.run_preview(scenario, generate_shadow_preview, scenario.workspace, "runtime/shadow-previews/demo-service/lead-0001")
+
+            self.assertFalse(output.exists())
+            self.assertEqual(before_workspace, workspace_hashes(workspace))
+
+        def approved_proposal_with_pending_approval(scenario):
+            approvals = scenario.approvals()
+            approvals["approvals"] = [approval_record(status="pending")]
+            write_json(scenario.base / scenario.workspace / "APPROVAL_REQUESTS.json", approvals)
+
+        def followup_with_state_pending_approval(scenario):
+            state = scenario.state()
+            state["pending_approval"] = approval_record(status="pending")
+            write_json(scenario.base / scenario.workspace / "PROCESS_STATE.json", state)
+
+        def awaiting_without_pending_record(scenario):
+            state = scenario.state()
+            state["status"] = "awaiting_approval"
+            state["proposal"]["approval_status"] = "pending"
+            state["pending_approval"] = approval_record(status="pending")
+            write_json(scenario.base / scenario.workspace / "PROCESS_STATE.json", state)
+            approvals = scenario.approvals()
+            approvals["approvals"] = []
+            write_json(scenario.base / scenario.workspace / "APPROVAL_REQUESTS.json", approvals)
+
+        def mismatched_pending_approval_id(scenario):
+            state = scenario.state()
+            state["status"] = "awaiting_approval"
+            state["proposal"]["approval_status"] = "pending"
+            state["pending_approval"] = approval_record("approval-lead-0001-001", "pending")
+            write_json(scenario.base / scenario.workspace / "PROCESS_STATE.json", state)
+            approvals = scenario.approvals()
+            approvals["approvals"] = [approval_record("approval-lead-0001-999", "pending")]
+            write_json(scenario.base / scenario.workspace / "APPROVAL_REQUESTS.json", approvals)
+
+        def non_awaiting_state_with_pending_record(scenario):
+            state = scenario.state()
+            state["status"] = "collecting_brief"
+            state["proposal"]["approval_status"] = "pending"
+            state["pending_approval"] = None
+            write_json(scenario.base / scenario.workspace / "PROCESS_STATE.json", state)
+            approvals = scenario.approvals()
+            approvals["approvals"] = [approval_record(status="pending")]
+            write_json(scenario.base / scenario.workspace / "APPROVAL_REQUESTS.json", approvals)
+
+        def approved_send_proposal_requiring_approval(scenario):
+            action_plan = scenario.action_plan()
+            action_plan["actions"][0]["requires_approval"] = True
+            write_json(scenario.base / scenario.workspace / "ACTION_PLAN.json", action_plan)
+
+        for mutator in (
+            approved_proposal_with_pending_approval,
+            followup_with_state_pending_approval,
+            awaiting_without_pending_record,
+            mismatched_pending_approval_id,
+            non_awaiting_state_with_pending_record,
+            approved_send_proposal_requiring_approval,
+        ):
+            with self.subTest(mutator=mutator.__name__):
+                assert_inconsistent(mutator)
+
+    def test_inconsistent_approval_state_does_not_change_existing_preview(self):
+        from hermesops.shadow_adapter import generate_shadow_preview
+
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        output_rel = "runtime/shadow-previews/demo-service/lead-0001"
+        output = scenario.base / output_rel
+        self.run_preview(scenario, generate_shadow_preview, scenario.workspace, output_rel)
+        before_output = tree_bytes(output)
+        state = scenario.state()
+        state["status"] = "followup"
+        state["proposal"]["approval_status"] = "approved"
+        state["pending_approval"] = approval_record(status="pending")
+        write_json(scenario.base / scenario.workspace / "PROCESS_STATE.json", state)
+        before_workspace = workspace_hashes(scenario.base / scenario.workspace)
+
+        with self.assertRaisesRegex(ValueError, "approval_state_inconsistent"):
+            self.run_preview(scenario, generate_shadow_preview, scenario.workspace, output_rel)
+
+        self.assertEqual(before_output, tree_bytes(output))
+        self.assertEqual(before_workspace, workspace_hashes(scenario.base / scenario.workspace))
 
     def test_decision_mappings_create_task_004_valid_events(self):
         from hermesops.shadow_adapter import apply_owner_decision, generate_shadow_preview

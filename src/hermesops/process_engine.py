@@ -263,7 +263,7 @@ def _reduce_event(
     elif event["event_type"] == "owner_approved":
         if state["status"] != "awaiting_approval":
             raise ValueError("invalid_transition")
-        _require_pending_approval(state, event["payload"]["approval_id"])
+        approval = _resolve_pending_approval(state, event, "approved")
         state["proposal"]["approval_status"] = "approved"
         state["status"] = "followup"
         followup_policy = playbook.get("followup_policy", {})
@@ -274,11 +274,14 @@ def _reduce_event(
             "status": "active",
             "schedule_key": _schedule_key(followup_policy, 0),
         }
-        actions.append(_action(event, 1, "send_proposal", True, {"proposal": state["proposal"]}))
+        action = _action(event, 1, "send_proposal", False, {"proposal": state["proposal"]})
+        action["approval_id"] = approval["approval_id"]
+        actions.append(action)
+        approvals.append(approval)
     elif event["event_type"] == "owner_rejected":
         if state["status"] != "awaiting_approval":
             raise ValueError("invalid_transition")
-        _require_pending_approval(state, event["payload"]["approval_id"])
+        approval = _resolve_pending_approval(state, event, "rejected")
         reason = event["payload"]["reason_code"]
         state["proposal"]["approval_status"] = "rejected"
         if reason == "needs_changes":
@@ -288,6 +291,7 @@ def _reduce_event(
             _cancel_pending(state)
             state["status"] = "lost"
             state["lost_reason"] = "owner_not_a_fit"
+        approvals.append(approval)
     elif event["event_type"] == "followup_due":
         if state["status"] != "followup":
             raise ValueError("invalid_transition")
@@ -529,14 +533,28 @@ def _require_pending_approval(state: dict[str, Any], approval_id: str) -> None:
         raise ValueError("invalid_transition")
 
 
+def _resolve_pending_approval(state: dict[str, Any], event: dict[str, Any], status: str) -> dict[str, Any]:
+    approval_id = event["payload"]["approval_id"]
+    _require_pending_approval(state, approval_id)
+    approval = deepcopy(state["pending_approval"])
+    approval["status"] = status
+    approval["decision_event_id"] = event["event_id"]
+    approval["decided_at"] = event["occurred_at"]
+    proposal = approval.get("payload", {}).get("proposal")
+    if isinstance(proposal, dict):
+        proposal["approval_status"] = status
+    state["pending_approval"] = None
+    return approval
+
+
 def _cancel_pending(state: dict[str, Any]) -> None:
-    state.pop("pending_approval", None)
+    state["pending_approval"] = None
 
 
 def _mark_next_revision(state: dict[str, Any]) -> None:
     current = int(state.get("proposal", {}).get("revision", 0))
     state.setdefault("proposal", {})["next_revision"] = current + 1
-    state.pop("pending_approval", None)
+    state["pending_approval"] = None
 
 
 def _schedule_key(policy: dict[str, Any], index: int) -> str:
