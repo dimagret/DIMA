@@ -4,7 +4,7 @@ import argparse
 import sys
 
 from .models import load_json_object
-from .installer import create_install_plan
+from .installer import apply_install_plan, create_install_plan, rollback_install
 from .provisioner import provision_tenant
 from .validation import validate_business_profile, validate_playbook
 
@@ -26,6 +26,12 @@ def build_parser() -> argparse.ArgumentParser:
     install_plan.add_argument("--package", required=True)
     install_plan.add_argument("--runtime-root", required=True)
     install_plan.add_argument("--output", required=True)
+
+    install_apply = subparsers.add_parser("install-apply")
+    install_apply.add_argument("--plan-dir", required=True)
+
+    rollback_apply = subparsers.add_parser("rollback-apply")
+    rollback_apply.add_argument("--plan-dir", required=True)
     return parser
 
 
@@ -45,6 +51,14 @@ def run(argv: list[str] | None = None) -> int:
         if args.command == "install-plan":
             plan = create_install_plan(args.package, args.runtime_root, args.output)
             print(f"install plan ok: {plan['tenant_id']}")
+            return 0
+        if args.command == "install-apply":
+            receipt = apply_install_plan(args.plan_dir)
+            print(f"install apply ok: {receipt['tenant_id']}")
+            return 0
+        if args.command == "rollback-apply":
+            rollback = rollback_install(args.plan_dir)
+            print(f"rollback apply ok: {rollback['tenant_id']}")
             return 0
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
