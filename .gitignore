@@ -11,4 +11,5 @@ runtime/tenants/*
 !runtime/tenants/.gitkeep
 runtime/install-plans/
 runtime/sandbox-root/
+runtime/process-runs/
 runtime/task*-gate.*/

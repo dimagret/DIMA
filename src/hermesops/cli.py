@@ -5,6 +5,7 @@ import sys
 
 from .models import load_json_object
 from .installer import apply_install_plan, create_install_plan, rollback_install
+from .process_engine import run_process
 from .provisioner import provision_tenant
 from .validation import validate_business_profile, validate_playbook
 
@@ -32,6 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     rollback_apply = subparsers.add_parser("rollback-apply")
     rollback_apply.add_argument("--plan-dir", required=True)
+
+    process_run = subparsers.add_parser("process-run")
+    process_run.add_argument("--tenant-root", required=True)
+    process_run.add_argument("--event", required=True)
+    process_run.add_argument("--workspace", required=True)
     return parser
 
 
@@ -59,6 +65,13 @@ def run(argv: list[str] | None = None) -> int:
         if args.command == "rollback-apply":
             rollback = rollback_install(args.plan_dir)
             print(f"rollback apply ok: {rollback['tenant_id']}")
+            return 0
+        if args.command == "process-run":
+            result = run_process(args.tenant_root, args.event, args.workspace)
+            if result.get("message") == "duplicate_event_ignored":
+                print("duplicate_event_ignored")
+            else:
+                print(f"process run ok: {result['event_id']} {result['status']}")
             return 0
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

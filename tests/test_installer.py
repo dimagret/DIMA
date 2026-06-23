@@ -151,7 +151,9 @@ def assert_quarantined_install_is_complete(
 
 class InstallerPlanTests(unittest.TestCase):
     def test_task_md_documents_task_003_sandbox_installer_contract(self):
-        task = (REPO_ROOT / "TASK.md").read_text(encoding="utf-8")
+        task = (REPO_ROOT / "docs" / "tasks" / "TASK-003.md").read_text(
+            encoding="utf-8"
+        )
 
         self.assertIn("# TASK-003", task)
         self.assertIn("Sandbox tenant installer and verified rollback", task)
@@ -168,7 +170,9 @@ class InstallerPlanTests(unittest.TestCase):
         self.assertIn("install_recovery_required", task)
         self.assertIn("quarantine_exists", task)
         self.assertIn("runtime-root/.quarantine/", task)
-        self.assertIn("Actual Result: pending", task)
+        self.assertIn("## Actual Result", task)
+        self.assertIn("status: completed", task)
+        self.assertIn("tests: 77 passed", task)
         self.assertNotIn("# TASK-002", task)
 
     def test_verify_script_requires_task_003_locking_files(self):

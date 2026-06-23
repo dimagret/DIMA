@@ -1,90 +1,92 @@
-# TASK-003
+# TASK-004
 
 ## Title
 
-Sandbox tenant installer and verified rollback
+Lead-to-Proposal sandbox process engine
 
-## Goal
+## Scope
 
-Apply generated tenant install plans into an isolated runtime root and provide a
-verified rollback path that can recover safely from interrupted operations.
+- installed sandbox tenant;
+- one process instance per workspace;
+- normalized events;
+- deterministic state machine;
+- brief collection;
+- deterministic proposal provider;
+- approval requests;
+- follow-up decisions;
+- audit log;
+- event idempotency;
+- process-level locking;
+- atomic snapshot writes.
 
-## Required Commands
+## Out Of Scope
 
-- `install-apply --plan-dir`
-- `rollback-apply --plan-dir`
+- live Hermes;
+- Telegram;
+- OpenAI or another LLM;
+- CRM;
+- API server;
+- database;
+- queue;
+- scheduler;
+- real messages;
+- production;
+- second process archetype;
+- multi-lead workspace;
+- real action-plan execution.
 
-## Required Capabilities
+## Public CLI
 
-- `fcntl locking` for tenant-level mutual exclusion at
-  `runtime-root/.locks/<tenant_id>.lock`.
-- `staging` before mutating the tenant destination.
-- `atomic install` into the sandbox runtime root.
-- `deterministic receipt` written after a verified install.
-- `rollback preflight` before any rollback mutation.
-- `quarantine recovery` for rolled-back tenant payloads.
+```bash
+PYTHONPATH=src python3 -m hermesops.cli process-run \
+  --tenant-root runtime/sandbox-root/tenants/demo-service \
+  --event examples/events/new-lead.json \
+  --workspace runtime/process-runs/demo-service/lead-0001
+```
 
-## First Remediation Stage
+## Process Contract
 
-- Replace stale file-existence locks with a shared `fcntl.flock` context manager.
-- Ensure `install-apply --plan-dir` and `rollback-apply --plan-dir` use the same
-  tenant lock path and lock implementation.
-- Keep inactive lock files from blocking future operations.
-- Preserve controlled CLI errors without tracebacks.
+- One workspace represents exactly one process instance and one lead.
+- If `PROCESS_STATE.json` is absent, only `event_type = new_request` is allowed.
+- If `PROCESS_STATE.json` exists, event `tenant_id`, `lead_id`, and process type
+  must match the snapshot.
+- Identity mismatch is a controlled `process_identity_mismatch` error.
+- Tenant root must be an installed TASK-003 sandbox tenant with exactly:
+  `SOUL.md`, `AGENTS.md`, `BUSINESS_PROFILE.json`, `PLAYBOOK.json`,
+  `INSTALL_MANIFEST.json`, `INSTALL_RECEIPT.json`.
+- Events are sandbox JSON objects only, use UTC `occurred_at` with `Z`, reject
+  secret-like keys, and reject executable keys.
+- Duplicate event id with the same canonical hash is ignored without changing
+  any output byte.
+- Duplicate event id with a different canonical hash is `event_id_conflict`.
+- Persisted states are `qualification`, `collecting_brief`,
+  `awaiting_approval`, `followup`, `completed`, and `lost`.
+- `intake` and `proposal_draft` are transient audit stages only.
+- Terminal states reject mutating events with `terminal_state`.
+- Actions and approval requests are planned sandbox records only.
 
-## Second Remediation Stage
+## Output Contract
 
-- Copy install payloads into `runtime-root/.staging/` before creating the final
-  tenant destination.
-- Keep staging and destination on the same filesystem.
-- Flush, fsync, and sha256-verify every staged file.
-- Write and fsync `INSTALL_RECEIPT.json` in staging.
-- Create the final destination only with `os.replace(staging_tenant, destination)`.
-- Fsync the destination parent directory after replacement.
-- Clean staging and leave destination absent for every pre-replace failure.
+Each workspace contains exactly:
 
-## Third Remediation Stage
+- `PROCESS_STATE.json`;
+- `ACTION_PLAN.json`;
+- `APPROVAL_REQUESTS.json`;
+- `AUDIT_LOG.jsonl`.
 
-- Add an internal test-only `after_install_replace` failure point that is not
-  exposed through CLI arguments.
-- Before install, compute the deterministic post-replace quarantine path:
-  `runtime-root/.quarantine/install-<tenant_id>-<installation_fingerprint>`.
-- Reject an existing install quarantine path with controlled `quarantine_exists`
-  before creating staging or mutating destination.
-- If failure occurs after successful `os.replace(staging_tenant, destination)`,
-  move the full live destination to the computed quarantine path using one
-  `os.replace(destination, quarantine_path)`.
-- Leave the live destination absent and keep quarantine for manual recovery.
-- Return controlled `install_recovery_required` with the relative quarantine path.
-- Preserve tenant lock release and CLI errors without tracebacks.
+Snapshots are written atomically through sibling staging directories under a
+process-level non-blocking `fcntl.flock` lock at:
 
-## Out Of Scope For This Stage
-
-- Production deploy.
-- Network calls.
-- Third-party dependencies.
+`<workspace-parent>/.locks/<workspace-name>.lock`
 
 ## Checks
 
-- `python3 -m unittest tests.test_locking -v`
-- `python3 -m unittest tests.test_installer -v`
+- `python3 -m unittest tests.test_process_engine -v`
+- `python3 -m unittest tests.test_process_io -v`
+- `python3 -m unittest tests.test_process_cli -v`
 - `bash scripts/verify.sh`
 - `git diff --check`
 
 ## Actual Result
 
-- status: completed
-- implementation commit: `cbf238135c5cb9e70f2390bdf7927fbc86ac7238`
-- tests: 77 passed
-- blocking review:
-  - critical: 0
-  - major: 0
-- fcntl locking: verified
-- atomic staging install: verified
-- post-replace install quarantine: verified
-- rollback conflict detection: verified
-- rollback unknown-file detection: verified
-- live Hermes modified: no
-- push: not performed
-- merge: not performed
-- deploy: not performed
+pending

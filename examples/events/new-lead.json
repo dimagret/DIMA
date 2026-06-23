@@ -1,0 +1,18 @@
+{
+  "event_id": "evt-0001",
+  "event_type": "new_request",
+  "lead_id": "lead-0001",
+  "occurred_at": "2026-06-23T00:00:00Z",
+  "payload": {
+    "fields": {
+      "budget": "1000",
+      "contact": "ivan@example.test",
+      "name": "Ivan",
+      "service": "Consultation",
+      "timeline": "July"
+    }
+  },
+  "schema_version": 1,
+  "source": "sandbox",
+  "tenant_id": "demo-service"
+}
