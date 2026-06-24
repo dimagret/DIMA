@@ -62,27 +62,25 @@ Text Owner Console for HermesOps Shadow Mode
 ## Actual Result
 
 - status: completed;
+- implementation commit: c659b54f262285aa8b0f21a46757ec8ad885b9e9;
 - tests: 187 passed;
-- owner preview shows opaque option ids and does not modify workspace;
-- selection accepts only existing opaque `option_id`;
-- selection creates no event and does not modify workspace;
-- confirmation requires exact deterministic `confirmation_id`;
-- confirmation repeats snapshot, revision, preview, option, and approval checks;
-- confirmation creates one normalized sandbox event;
-- duplicate confirmation returns `duplicate_decision_ignored`;
-- same decision id with different event bytes returns `decision_id_conflict`;
-- stale preview and unavailable options fail closed;
-- apply requires separate event path inside `runtime/shadow-events`;
-- repeated process apply returns `duplicate_event_ignored`;
-- sandbox audit trail is written for preview, selection, confirmation, stale rejection, and apply;
-- Hermes skill flow uses text-only `select`, `confirm`, and separate `apply`;
+- independent review:
+  - critical: 0;
+  - major: 0;
+  - minor: 0;
+- text owner flow: verified;
+- select requires opaque option_id: verified;
+- two-step confirmation: verified;
+- malformed confirmation fails without traceback: verified;
+- stale-preview protection: verified;
+- normalized sandbox event creation: verified;
 - direct `owner-decision --option-id` CLI shortcut rejected;
-- legacy JSON `owner-decision --decision` remains supported for compatibility;
+- automatic process-run: disabled;
 - ACTION_PLAN execution: not performed;
 - client messages: not sent;
-- Telegram API calls: none;
-- network calls: none;
-- live Hermes modified: no;
+- Telegram inline buttons: deferred;
+- Telegram API calls from HermesOps code: none;
+- live Hermes core modified: no;
 - push: not performed;
 - merge: not performed;
 - deploy: not performed.
@@ -90,7 +88,8 @@ Text Owner Console for HermesOps Shadow Mode
 ## Known Limitations
 
 - sandbox/shadow-only;
-- text-only owner console;
-- inline buttons are deferred;
-- process-run apply still requires separate explicit owner approval;
-- no production, CRM, LLM, database, queue, or Telegram API integration.
+- text flow instead of inline buttons;
+- process-run requires separate approval;
+- legacy JSON decision path retained only for compatibility;
+- tests must currently run sequentially;
+- no CRM, database or production execution.
