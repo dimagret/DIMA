@@ -13,3 +13,4 @@ Archived tasks:
 
 - `TASK-003.md`
 - `TASK-004.md`
+- `TASK-006.md`

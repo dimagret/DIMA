@@ -96,7 +96,7 @@ class ShadowAdapterTests(unittest.TestCase):
             return fn(*args)
 
     def test_current_task_md_contains_task_006_contract(self):
-        task = (REPO_ROOT / "TASK.md").read_text(encoding="utf-8")
+        task = (REPO_ROOT / "docs/tasks/TASK-006.md").read_text(encoding="utf-8")
 
         self.assertIn("# TASK-006", task)
         self.assertIn("Approval consistency blocker fix", task)

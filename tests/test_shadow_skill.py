@@ -11,9 +11,12 @@ class ShadowSkillTests(unittest.TestCase):
         text = SKILL.read_text(encoding="utf-8")
 
         self.assertIn("shadow-preview", text)
-        self.assertIn("owner-decision", text)
+        self.assertIn("owner-select", text)
+        self.assertIn("owner-confirm", text)
         self.assertIn("process-run", text)
-        self.assertIn("explicit owner", text.lower())
+        self.assertIn("select <option_id>", text.lower())
+        self.assertIn("confirm <confirmation_id>", text.lower())
+        self.assertIn("apply <event_id>", text.lower())
         self.assertIn("runtime/", text)
 
     def test_skill_source_contains_only_sandbox_workflow(self):
@@ -23,7 +26,10 @@ class ShadowSkillTests(unittest.TestCase):
         self.assertIn("do not send messages to clients", text)
         self.assertIn("do not install", text)
         self.assertIn("codex", text)
-        self.assertNotIn("claude code", text)
+        self.assertIn("do not use claude", text)
+        self.assertIn("select does not create an event", text)
+        self.assertIn("confirm does not call `process-run`", text)
+        self.assertIn("apply requires the separate owner command", text)
 
     def test_skill_source_excludes_forbidden_operations(self):
         text = SKILL.read_text(encoding="utf-8").lower()
@@ -40,6 +46,7 @@ class ShadowSkillTests(unittest.TestCase):
             "sendmessage",
             "network call",
             "commit",
+            "git ",
             "merge",
             "deploy",
         ]
