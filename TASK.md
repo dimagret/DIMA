@@ -27,4 +27,22 @@ Confirmation-scoped owner event identity
 
 ## Actual Result
 
-pending
+- status: completed;
+- implementation commit: bc8b0a2e0949d0d435d89329c54c979dd2eef7f8;
+- tests: 200 passed;
+- acceptance lead: lead-0003;
+- confirmation-scoped event identity: verified;
+- same confirmation idempotency: verified;
+- repeated option across revisions: verified;
+- same external decision_id across revisions: verified;
+- event_id collision: absent;
+- canonical event paths: verified;
+- duplicate event replay: verified;
+- process_engine event_id_conflict guard: unchanged;
+- client messages: not sent;
+- ACTION_PLAN execution: not performed;
+- live Hermes modified: no;
+- push: not performed;
+- merge: not performed;
+- deploy: not performed.
+- previous Actual Result before closure: pending.
