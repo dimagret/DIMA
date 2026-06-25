@@ -39,15 +39,32 @@ Real Business Shadow Pilot Kit
 
 ## Actual Result
 
-- status: pending;
-- implementation commit: pending;
-- tests: pending;
-- templates: pending;
-- documentation: pending;
-- runtime isolation: pending;
+- status: completed;
+- implementation commit: de56cae6bf9e875b4771415a3de2f3cd850fb9ec;
+- tests: 220 passed;
+- independent review:
+  - critical: 0;
+  - major: 0;
+- Business template validation: passed;
+- Playbook template validation: passed;
+- TASK-004 event validation: passed;
+- DATA_ATTESTATION exact schema: passed;
+- runtime/pilots ignored: verified;
+- runtime/pilots created: no;
+- real business data added: no;
 - client messages: not sent;
 - ACTION_PLAN execution: not performed;
+- production code changed: no;
 - live Hermes modified: no;
 - push: not performed;
 - merge: not performed;
 - deploy: not performed.
+- previous Actual Result before closure: pending.
+
+## Known Limitations
+
+- this is only the Pilot Kit;
+- 10 cases have not been executed yet;
+- commercial signal has not been obtained yet;
+- business data must be stored only in ignored runtime;
+- Commercial GO is confirmed by a human and is not computed by the system.
