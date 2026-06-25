@@ -3,11 +3,12 @@ from __future__ import annotations
 import argparse
 import sys
 
+from .decision_identity import canonical_confirmation_path, canonical_event_path, resolve_canonical_artifact_path
 from .models import load_json_object
 from .installer import apply_install_plan, create_install_plan, rollback_install
 from .owner_console import confirm_selection, select_option
 from .process_engine import run_process
-from .process_io import canonical_json_bytes, current_repo_root, resolve_repo_path
+from .process_io import canonical_json_bytes, current_repo_root
 from .provisioner import provision_tenant
 from .shadow_adapter import apply_owner_decision, generate_shadow_preview
 from .shadow_io import atomic_write_file
@@ -59,7 +60,8 @@ def build_parser() -> argparse.ArgumentParser:
     owner_select.add_argument("--option-id", required=True)
     owner_select.add_argument("--decision-id", required=True)
     owner_select.add_argument("--occurred-at", required=True)
-    owner_select.add_argument("--confirmation-output", required=True)
+    owner_select.add_argument("--confirmation-output")
+    owner_select.add_argument("--confirmation-output-dir")
     owner_select.add_argument("--audit-log", default="runtime/shadow-events/OWNER_CONSOLE_AUDIT.jsonl")
 
     owner_confirm = subparsers.add_parser("owner-confirm")
@@ -67,7 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
     owner_confirm.add_argument("--preview-dir", required=True)
     owner_confirm.add_argument("--confirmation", required=True)
     owner_confirm.add_argument("--confirmation-id", required=True)
-    owner_confirm.add_argument("--output-event", required=True)
+    owner_confirm.add_argument("--output-event")
+    owner_confirm.add_argument("--output-dir")
     owner_confirm.add_argument("--audit-log", default="runtime/shadow-events/OWNER_CONSOLE_AUDIT.jsonl")
     return parser
 
@@ -130,17 +133,29 @@ def run(argv: list[str] | None = None) -> int:
                 args.audit_log,
             )
             repo_root = current_repo_root()
-            confirmation_path = resolve_repo_path(args.confirmation_output, repo_root, "confirmation-output")
+            confirmation_output = args.confirmation_output_dir or args.confirmation_output
+            if not confirmation_output:
+                raise ValueError("confirmation output is required")
+            confirmation_path = resolve_canonical_artifact_path(
+                confirmation_output,
+                canonical_confirmation_path(result["confirmation"]["confirmation_id"]),
+                repo_root,
+                "confirmation-output",
+                "confirmation path must use confirmation_id",
+            )
             atomic_write_file(confirmation_path, canonical_json_bytes(result["confirmation"]))
-            print(f"owner selection ok: {result['confirmation']['confirmation_id']}")
+            print(f"owner selection ok: {result['confirmation']['confirmation_id']} {confirmation_path.relative_to(repo_root).as_posix()}")
             return 0
         if args.command == "owner-confirm":
+            output_event = args.output_dir or args.output_event
+            if not output_event:
+                raise ValueError("event output is required")
             result = confirm_selection(
                 args.workspace,
                 args.preview_dir,
                 load_json_object(args.confirmation),
                 args.confirmation_id,
-                args.output_event,
+                output_event,
                 args.audit_log,
             )
             if result.get("message") == "duplicate_decision_ignored":

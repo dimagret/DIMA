@@ -503,9 +503,9 @@ class ShadowAdapterTests(unittest.TestCase):
                     option,
                     "approval-lead-0001-001" if option.startswith(("approve", "reject")) else None,
                 )
-                self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, decision_rel, f"runtime/shadow-events/{option}.json")
+                result = self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, decision_rel, "runtime/shadow-events")
 
-                event = read_json(scenario.base / f"runtime/shadow-events/{option}.json")
+                event = read_json(scenario.base / f"runtime/shadow-events/{result['event_id']}.json")
                 self.assertEqual(event["tenant_id"], "demo-service")
                 self.assertEqual(event["lead_id"], "lead-0001")
                 self.assertEqual(event["event_type"], expected["event_type"])
@@ -552,9 +552,9 @@ class ShadowAdapterTests(unittest.TestCase):
         preview = preview_json(scenario.base / preview_rel)
         write_decision(scenario.base / "decisions/followup.json", preview, "trigger_followup_due")
 
-        self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, "decisions/followup.json", "runtime/shadow-events/followup.json")
+        result = self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, "decisions/followup.json", "runtime/shadow-events")
 
-        event = read_json(scenario.base / "runtime/shadow-events/followup.json")
+        event = read_json(scenario.base / f"runtime/shadow-events/{result['event_id']}.json")
         self.assertEqual(event["event_type"], "followup_due")
         self.assertEqual(event["payload"], {})
         validate_event(event)
@@ -594,22 +594,119 @@ class ShadowAdapterTests(unittest.TestCase):
         scenario = ProcessScenario.create()
         scenario.run(new_request())
         preview_rel = "runtime/shadow-previews/demo-service/lead-0001"
-        event_rel = "runtime/shadow-events/decision-0001.json"
+        event_dir = "runtime/shadow-events"
         self.run_preview(scenario, generate_shadow_preview, scenario.workspace, preview_rel)
         preview = preview_json(scenario.base / preview_rel)
         write_decision(scenario.base / "decisions/approve.json", preview, "approve", "approval-lead-0001-001")
 
-        first = self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, "decisions/approve.json", event_rel)
+        first = self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, "decisions/approve.json", event_dir)
+        event_rel = f"runtime/shadow-events/{first['event_id']}.json"
         before = (scenario.base / event_rel).read_bytes()
-        second = self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, "decisions/approve.json", event_rel)
+        second = self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, "decisions/approve.json", event_dir)
         decision = write_decision(scenario.base / "decisions/conflict.json", preview, "reject_not_a_fit", "approval-lead-0001-001")
 
         self.assertEqual(first["message"], "owner_decision_event_written")
         self.assertEqual(second["message"], "duplicate_decision_ignored")
         self.assertEqual(before, (scenario.base / event_rel).read_bytes())
-        with self.assertRaisesRegex(ValueError, "decision_id_conflict"):
-            self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, "decisions/conflict.json", event_rel)
+        conflict = self.run_decision(scenario, apply_owner_decision, scenario.workspace, preview_rel, "decisions/conflict.json", event_dir)
+        self.assertNotEqual(first["event_id"], conflict["event_id"])
         self.assertEqual(before, (scenario.base / event_rel).read_bytes())
+
+    def test_legacy_decision_uses_confirmation_scoped_event_identity(self):
+        from hermesops.shadow_adapter import apply_owner_decision, generate_shadow_preview
+
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        preview_rel = "runtime/shadow-previews/demo-service/lead-0001"
+        self.run_preview(scenario, generate_shadow_preview, scenario.workspace, preview_rel)
+        preview = preview_json(scenario.base / preview_rel)
+        decision = write_decision(scenario.base / "decisions/approve.json", preview, "approve", "approval-lead-0001-001")
+
+        result = self.run_decision(
+            scenario,
+            apply_owner_decision,
+            scenario.workspace,
+            preview_rel,
+            "decisions/approve.json",
+            "runtime/shadow-events",
+        )
+
+        self.assertIn("confirmation_id", result)
+        self.assertEqual(result["event_id"], f"owner-{result['confirmation_id']}")
+        self.assertNotEqual(result["event_id"], f"owner-{decision['decision_id']}")
+        expected_event_rel = f"runtime/shadow-events/{result['event_id']}.json"
+        self.assertTrue((scenario.base / expected_event_rel).exists())
+
+    def test_legacy_decision_repeated_option_same_decision_id_across_revisions_does_not_collide(self):
+        from hermesops.process_engine import run_process
+        from hermesops.shadow_adapter import apply_owner_decision, generate_shadow_preview
+
+        def write_followup_decision(preview_rel: str, decision_rel: str) -> dict:
+            preview = preview_json(scenario.base / preview_rel)
+            return write_decision(
+                scenario.base / decision_rel,
+                preview,
+                "trigger_followup_due",
+                decision_id="lead-0001-trigger-followup-due",
+            )
+
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        scenario.run(base_event("evt-0002", "owner_approved", {"approval_id": "approval-lead-0001-001"}))
+
+        first_preview = "runtime/shadow-previews/demo-service/lead-0001-r2"
+        self.run_preview(scenario, generate_shadow_preview, scenario.workspace, first_preview)
+        write_followup_decision(first_preview, "decisions/followup-r2.json")
+        first = self.run_decision(
+            scenario,
+            apply_owner_decision,
+            scenario.workspace,
+            first_preview,
+            "decisions/followup-r2.json",
+            "runtime/shadow-events",
+        )
+        first_event_rel = f"runtime/shadow-events/{first['event_id']}.json"
+        first_apply = self.run_decision(scenario, run_process, scenario.tenant_root, first_event_rel, scenario.workspace)
+
+        second_preview = "runtime/shadow-previews/demo-service/lead-0001-r3"
+        self.run_preview(scenario, generate_shadow_preview, scenario.workspace, second_preview)
+        write_followup_decision(second_preview, "decisions/followup-r3.json")
+        second = self.run_decision(
+            scenario,
+            apply_owner_decision,
+            scenario.workspace,
+            second_preview,
+            "decisions/followup-r3.json",
+            "runtime/shadow-events",
+        )
+        second_event_rel = f"runtime/shadow-events/{second['event_id']}.json"
+        second_apply = self.run_decision(scenario, run_process, scenario.tenant_root, second_event_rel, scenario.workspace)
+
+        self.assertNotEqual(first["confirmation_id"], second["confirmation_id"])
+        self.assertNotEqual(first["event_id"], second["event_id"])
+        self.assertNotEqual(first_event_rel, second_event_rel)
+        self.assertEqual(first_apply["message"], "process_run_ok")
+        self.assertEqual(second_apply["message"], "process_run_ok")
+
+    def test_legacy_decision_rejects_noncanonical_event_filename(self):
+        from hermesops.shadow_adapter import apply_owner_decision, generate_shadow_preview
+
+        scenario = ProcessScenario.create()
+        scenario.run(new_request())
+        preview_rel = "runtime/shadow-previews/demo-service/lead-0001"
+        self.run_preview(scenario, generate_shadow_preview, scenario.workspace, preview_rel)
+        preview = preview_json(scenario.base / preview_rel)
+        write_decision(scenario.base / "decisions/approve.json", preview, "approve", "approval-lead-0001-001")
+
+        with self.assertRaisesRegex(ValueError, "event path must use canonical event_id"):
+            self.run_decision(
+                scenario,
+                apply_owner_decision,
+                scenario.workspace,
+                preview_rel,
+                "decisions/approve.json",
+                "runtime/shadow-events/not-canonical.json",
+            )
 
     def test_no_network_calls_are_made(self):
         from hermesops.shadow_adapter import generate_shadow_preview

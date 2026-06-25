@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .decision_identity import build_confirmation, canonical_event_id, canonical_event_path, resolve_canonical_artifact_path
 from .models import load_json_object
 from .process_engine import SAFE_ID_RE, UTC_RE, validate_event
 from .process_io import (
@@ -64,7 +65,6 @@ def apply_owner_decision(
     workspace_path = resolve_repo_path(workspace, repo_root, "workspace")
     preview_path = resolve_repo_path(preview_dir, repo_root, "preview-dir")
     decision_path = resolve_repo_path(decision, repo_root, "decision")
-    event_path = resolve_repo_path(output_event, repo_root, "output-event")
     with process_lock(workspace_path):
         data = _read_workspace_snapshot(workspace_path)
         preview = load_json_object(preview_path / "OWNER_PREVIEW.json")
@@ -85,10 +85,28 @@ def apply_owner_decision(
         if options_doc.get("options") != current_options:
             raise ValueError("stale_preview")
         selected = _select_option(current_options, decision_doc)
-        event = _decision_event(data["state"], decision_doc, selected)
+        confirmation = build_confirmation(
+            data["state"],
+            selected,
+            decision_doc["decision_id"],
+            decision_doc["occurred_at"],
+        )
+        event = _decision_event(data["state"], decision_doc, selected, confirmation["confirmation_id"])
         validate_event(event)
+        event_path = resolve_canonical_artifact_path(
+            output_event,
+            canonical_event_path(confirmation["confirmation_id"]),
+            repo_root,
+            "output-event",
+            "event path must use canonical event_id",
+        )
         message = atomic_write_file(event_path, canonical_json_bytes(event))
-    return {"message": message, "event_id": event["event_id"]}
+    return {
+        "message": message,
+        "confirmation_id": confirmation["confirmation_id"],
+        "event_id": event["event_id"],
+        "event_sha256": event_sha256(event),
+    }
 
 
 def _read_workspace_snapshot(workspace: Path) -> dict[str, Any]:
@@ -422,7 +440,12 @@ def _select_option(options: list[dict[str, Any]], decision: dict[str, Any]) -> d
     return selected
 
 
-def _decision_event(state: dict[str, Any], decision: dict[str, Any], option: dict[str, Any]) -> dict[str, Any]:
+def _decision_event(
+    state: dict[str, Any],
+    decision: dict[str, Any],
+    option: dict[str, Any],
+    confirmation_id: str | None = None,
+) -> dict[str, Any]:
     payload: dict[str, Any]
     selected = option["option"]
     if selected == "approve":
@@ -437,9 +460,16 @@ def _decision_event(state: dict[str, Any], decision: dict[str, Any], option: dic
         payload = {}
     else:
         raise ValueError("option_unavailable")
+    if confirmation_id is None:
+        confirmation_id = build_confirmation(
+            state,
+            option,
+            decision["decision_id"],
+            decision["occurred_at"],
+        )["confirmation_id"]
     return {
         "schema_version": 1,
-        "event_id": f"owner-{decision['decision_id']}",
+        "event_id": canonical_event_id(confirmation_id),
         "event_type": option["resulting_event_type"],
         "occurred_at": decision["occurred_at"],
         "source": "sandbox",

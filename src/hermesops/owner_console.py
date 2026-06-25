@@ -4,6 +4,14 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .decision_identity import (
+    build_confirmation,
+    canonical_event_id,
+    canonical_event_path,
+    confirmation_id_from_confirmation,
+    confirmation_id_from_payload,
+    resolve_canonical_artifact_path,
+)
 from .models import load_json_object
 from .process_engine import SAFE_ID_RE, UTC_RE, run_process, validate_event
 from .process_io import canonical_json_bytes, current_repo_root, event_sha256, process_lock, resolve_repo_path
@@ -119,6 +127,7 @@ def select_option(
             "source_snapshot_sha256": preview["source_snapshot_sha256"],
             "process_revision": preview["revision"],
             "option_id": option_id,
+            "decision_id": decision_id,
             "tenant_id": preview["tenant_id"],
             "lead_id": preview["lead_id"],
         },
@@ -134,6 +143,7 @@ def select_option(
             "source_snapshot_sha256": confirmation["source_snapshot_sha256"],
             "process_revision": confirmation["process_revision"],
             "option_id": confirmation["option_id"],
+            "decision_id": confirmation["decision_id"],
             "tenant_id": confirmation["tenant_id"],
             "lead_id": confirmation["lead_id"],
         },
@@ -157,12 +167,11 @@ def confirm_selection(
     repo_root = current_repo_root()
     workspace_path = resolve_repo_path(workspace, repo_root, "workspace")
     preview_path = resolve_repo_path(preview_dir, repo_root, "preview-dir")
-    event_path = resolve_repo_path(output_event, repo_root, "output-event")
     try:
         with process_lock(workspace_path):
             if confirmation.get("confirmation_id") != confirmation_id:
                 raise ValueError("confirmation_mismatch")
-            expected = _confirmation_id(_confirmation_id_payload(confirmation))
+            expected = confirmation_id_from_confirmation(confirmation)
             if expected != confirmation_id:
                 raise ValueError("confirmation_mismatch")
             _validate_confirmation_shape(confirmation)
@@ -170,6 +179,13 @@ def confirm_selection(
             _verify_confirmation(data["state"], selected, confirmation)
             event = _event_from_confirmation(data["state"], confirmation, selected)
             validate_event(event)
+            event_path = resolve_canonical_artifact_path(
+                output_event,
+                canonical_event_path(confirmation_id),
+                repo_root,
+                "output-event",
+                "event path must use canonical event_id",
+            )
             message = atomic_write_file(event_path, canonical_json_bytes(event))
     except ValueError as exc:
         if str(exc) == "stale_preview":
@@ -184,6 +200,7 @@ def confirm_selection(
                     "source_snapshot_sha256": confirmation.get("source_snapshot_sha256", ""),
                     "process_revision": confirmation.get("process_revision", ""),
                     "option_id": confirmation.get("option_id", ""),
+                    "decision_id": confirmation.get("decision_id", ""),
                     "tenant_id": confirmation.get("tenant_id", ""),
                     "lead_id": confirmation.get("lead_id", ""),
                 },
@@ -204,6 +221,7 @@ def confirm_selection(
             "source_snapshot_sha256": confirmation["source_snapshot_sha256"],
             "process_revision": confirmation["process_revision"],
             "option_id": confirmation["option_id"],
+            "decision_id": confirmation["decision_id"],
             "tenant_id": event["tenant_id"],
             "lead_id": event["lead_id"],
         },
@@ -212,7 +230,7 @@ def confirm_selection(
         "message": message,
         "event_id": event["event_id"],
         "event_sha256": event_hash,
-        "next_allowed_step": f"apply {Path(output_event).as_posix()}",
+        "next_allowed_step": f"apply {canonical_event_path(confirmation_id)}",
     }
 
 
@@ -308,28 +326,11 @@ def _confirmation_payload(
     decision_id: str,
     occurred_at: str,
 ) -> dict[str, Any]:
-    payload = {
-        "preview_id": selected["preview_id"],
-        "source_snapshot_sha256": selected["source_snapshot_sha256"],
-        "process_revision": selected["process_revision"],
-        "option_id": selected["option_id"],
-        "label": selected["label"],
-        "resulting_event_type": selected["resulting_event_type"],
-        "tenant_id": state["tenant_id"],
-        "lead_id": state["lead_id"],
-        "requires_approval_id": selected["requires_approval_id"],
-        "approval_id": selected.get("approval_id", ""),
-        "decision_id": decision_id,
-        "occurred_at": occurred_at,
-    }
-    return {"confirmation_id": _confirmation_id(payload), **payload}
+    return build_confirmation(state, selected, decision_id, occurred_at)
 
 
 def _confirmation_id(payload: dict[str, Any]) -> str:
-    import hashlib
-
-    digest = hashlib.sha256(canonical_json_bytes(payload).rstrip(b"\n")).hexdigest()
-    return f"confirm-{digest[:16]}"
+    return confirmation_id_from_payload(payload)
 
 
 def _confirmation_id_payload(confirmation: dict[str, Any]) -> dict[str, Any]:
@@ -370,7 +371,7 @@ def _event_from_confirmation(
     }
     if confirmation.get("approval_id"):
         decision["approval_id"] = confirmation["approval_id"]
-    return _decision_event(state, decision, selected)
+    return _decision_event(state, decision, selected, confirmation["confirmation_id"])
 
 
 def _append_audit(repo_root: Path, audit_log: str | Path, record: dict[str, Any]) -> None:

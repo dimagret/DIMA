@@ -30,6 +30,11 @@ class ShadowSkillTests(unittest.TestCase):
         self.assertIn("select does not create an event", text)
         self.assertIn("confirm does not call `process-run`", text)
         self.assertIn("apply requires the separate owner command", text)
+        self.assertIn("confirmation_id", text)
+        self.assertIn("event_id", text)
+        self.assertIn("runtime/shadow-confirmations/<confirmation_id>.json", text)
+        self.assertIn("runtime/shadow-events/<event_id>.json", text)
+        self.assertIn("do not build identity from lead_id + option", text)
 
     def test_skill_source_excludes_forbidden_operations(self):
         text = SKILL.read_text(encoding="utf-8").lower()

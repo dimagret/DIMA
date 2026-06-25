@@ -1,95 +1,30 @@
-# TASK-007A
+# TASK-008
 
 ## Title
 
-Text Owner Console for HermesOps Shadow Mode
+Confirmation-scoped owner event identity
 
 ## Scope
 
-- display owner preview in Telegram through the existing Hermes skill;
-- accept only opaque `option_id` from owner selection;
-- require two-step text confirmation;
-- repeat server-side preview verification before event creation;
-- create a normalized sandbox event only after confirmation;
-- preserve event idempotency;
-- reject stale previews fail-closed;
-- require separate approval before process-run apply;
-- write a sandbox audit trail.
+- confirmation-scoped event identity;
+- collision-free repeated options across process revisions;
+- deterministic event IDs;
+- deterministic confirmation/event artifact paths;
+- backward-compatible legacy decision handling;
+- event and decision idempotency;
+- acceptance flow with repeated followup_due.
 
 ## Out of scope
 
 - inline Telegram buttons;
-- Telegram `callback_query`;
-- patching Hermes Gateway;
-- separate sidecar bot;
+- Telegram Gateway patch;
+- new process archetype;
+- ACTION_PLAN execution;
 - client-facing messages;
-- `ACTION_PLAN` execution;
-- automatic process-run;
-- live Hermes modification;
 - production;
 - CRM;
-- second process archetype.
-
-## Flow
-
-1. Preview: owner calls `/hermesops-shadow` with tenant and lead. Hermes runs shadow preview and displays status, brief completeness, proposal status, planned actions, risk flags, and options with opaque `option_id`.
-2. Selection: owner sends `select <option_id>`. Server re-reads `CALLBACK_OPTIONS.json`, recomputes workspace snapshot, verifies preview identity, and shows a confirmation summary. No event is created.
-3. Confirmation: owner sends exact `confirm <confirmation_id>`. Server repeats stale and identity checks, then creates one normalized sandbox event.
-4. Apply: process-run remains forbidden until owner separately sends `apply <event_id>`.
-
-## Safety Contract
-
-- owner selection cannot provide `tenant_id`, `lead_id`, `event_type`, `payload`, path, shell, or arbitrary JSON;
-- `tenant_id`, `lead_id`, `event_type`, payload, and approval id are derived from verified workspace and selected callback option;
-- confirmation id is deterministic: `confirm-<first-16-sha256-canonical-confirmation-payload>`;
-- stale or mismatched preview, snapshot, revision, option, approval id, or confirmation fails closed;
-- repeated identical confirmation returns `duplicate_decision_ignored`;
-- same decision id with different event bytes returns `decision_id_conflict`;
-- repeated process apply with same event returns `duplicate_event_ignored`.
-
-## Checks
-
-- `python3 -m unittest tests.test_owner_console -v`
-- `python3 -m unittest tests.test_owner_console_cli -v`
-- `python3 -m unittest tests.test_shadow_adapter -v`
-- `python3 -m unittest tests.test_shadow_cli -v`
-- `python3 -m unittest tests.test_shadow_skill -v`
-- `python3 -m unittest tests.test_process_engine -v`
-- `python3 -m unittest tests.test_process_cli -v`
-- `bash scripts/verify.sh`
-- `git diff --check`
+- database.
 
 ## Actual Result
 
-- status: completed;
-- implementation commit: c659b54f262285aa8b0f21a46757ec8ad885b9e9;
-- tests: 187 passed;
-- independent review:
-  - critical: 0;
-  - major: 0;
-  - minor: 0;
-- text owner flow: verified;
-- select requires opaque option_id: verified;
-- two-step confirmation: verified;
-- malformed confirmation fails without traceback: verified;
-- stale-preview protection: verified;
-- normalized sandbox event creation: verified;
-- direct `owner-decision --option-id` CLI shortcut rejected;
-- automatic process-run: disabled;
-- ACTION_PLAN execution: not performed;
-- client messages: not sent;
-- Telegram inline buttons: deferred;
-- Telegram API calls from HermesOps code: none;
-- live Hermes core modified: no;
-- push: not performed;
-- merge: not performed;
-- deploy: not performed.
-
-## Known Limitations
-
-- sandbox/shadow-only;
-- text flow instead of inline buttons;
-- process-run requires separate approval;
-- legacy JSON decision path retained only for compatibility;
-- tests must currently run sequentially;
-- no CRM, database or production execution.
+pending

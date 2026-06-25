@@ -18,9 +18,9 @@ Hermes skill surface.
 Allowed commands:
 
 - `PYTHONPATH=src python3 -m hermesops.cli shadow-preview --workspace runtime/process-runs/<tenant>/<lead> --output runtime/shadow-previews/<tenant>/<lead>`
-- `PYTHONPATH=src python3 -m hermesops.cli owner-select --workspace runtime/process-runs/<tenant>/<lead> --preview-dir runtime/shadow-previews/<tenant>/<lead> --option-id <opaque-option-id> --decision-id <safe-id> --occurred-at <UTC-Z> --confirmation-output runtime/shadow-events/<decision>-confirmation.json`
-- `PYTHONPATH=src python3 -m hermesops.cli owner-confirm --workspace runtime/process-runs/<tenant>/<lead> --preview-dir runtime/shadow-previews/<tenant>/<lead> --confirmation runtime/shadow-events/<decision>-confirmation.json --confirmation-id <confirmation-id> --output-event runtime/shadow-events/<decision>.json`
-- `PYTHONPATH=src python3 -m hermesops.cli process-run --tenant-root runtime/sandbox-root/tenants/<tenant> --event runtime/shadow-events/<decision>.json --workspace runtime/process-runs/<tenant>/<lead>`
+- `PYTHONPATH=src python3 -m hermesops.cli owner-select --workspace runtime/process-runs/<tenant>/<lead> --preview-dir runtime/shadow-previews/<tenant>/<lead> --option-id <opaque-option-id> --decision-id <safe-correlation-id> --occurred-at <UTC-Z> --confirmation-output-dir runtime/shadow-confirmations`
+- `PYTHONPATH=src python3 -m hermesops.cli owner-confirm --workspace runtime/process-runs/<tenant>/<lead> --preview-dir runtime/shadow-previews/<tenant>/<lead> --confirmation runtime/shadow-confirmations/<confirmation_id>.json --confirmation-id <confirmation_id> --output-dir runtime/shadow-events`
+- `PYTHONPATH=src python3 -m hermesops.cli process-run --tenant-root runtime/sandbox-root/tenants/<tenant> --event runtime/shadow-events/<event_id>.json --workspace runtime/process-runs/<tenant>/<lead>`
 
 Workflow:
 
@@ -31,10 +31,14 @@ Workflow:
 3. Select: owner sends exactly `select <option_id>`. Do not accept tenant,
    lead, event type, payload, path, shell, or arbitrary JSON in selection.
 4. Selection re-reads `CALLBACK_OPTIONS.json`, re-checks the workspace snapshot,
-   and shows a confirmation summary. Selection creates no event.
+   and shows a confirmation summary, `confirmation_id`, and
+   `runtime/shadow-confirmations/<confirmation_id>.json`. Selection creates no
+   event.
 5. Confirm: owner sends exactly `confirm <confirmation_id>`. Any ambiguous
    confirmation fails closed.
-6. Confirmation creates only the normalized sandbox event and shows its hash.
+6. Confirmation creates only the normalized sandbox event, with
+   `event_id = owner-<confirmation_id>`, and shows the event hash plus
+   `runtime/shadow-events/<event_id>.json`.
 7. Apply: owner separately sends exactly `apply <event_id>`.
 8. Apply is the only step that may call `process-run`.
 
@@ -55,3 +59,7 @@ Rules:
 - select does not create an event.
 - confirm does not call `process-run`.
 - apply requires the separate owner command.
+- do not build identity from lead_id + option.
+- do not reuse an old event filename on a new process revision.
+- decision_id is only a correlation value; confirmation_id defines owner action
+  identity and event_id.
