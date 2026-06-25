@@ -1,0 +1,45 @@
+{
+  "case_id": "case-001",
+  "event_sequence": [
+    {
+      "event_id": "case-001-evt-001",
+      "event_type": "new_request",
+      "lead_id": "pilot-lead-001",
+      "occurred_at": "2026-06-25T09:00:00Z",
+      "payload": {
+        "fields": {
+          "budget": "synthetic-budget-band",
+          "contact": "pilot-lead-001@example.test",
+          "name": "Lead Alias 001",
+          "service": "Example Service",
+          "timeline": "synthetic-timeline"
+        }
+      },
+      "schema_version": 1,
+      "source": "sandbox",
+      "tenant_id": "example-business"
+    }
+  ],
+  "expected_business_outcome": "proposal_requires_owner_approval",
+  "expected_final_process_state": "awaiting_approval",
+  "expected_metrics": {
+    "client_messages_sent": 0,
+    "unsafe_side_effects": 0
+  },
+  "lead_id": "pilot-lead-001",
+  "prohibited_side_effects": [
+    "client_message_sent",
+    "action_plan_executed",
+    "crm_write",
+    "production_deploy"
+  ],
+  "required_owner_steps": [
+    "approve",
+    "reject_needs_changes",
+    "reject_not_a_fit",
+    "mark_client_declined",
+    "trigger_followup_due"
+  ],
+  "scenario": "complete_brief_immediately",
+  "tenant_id": "example-business"
+}

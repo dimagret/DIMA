@@ -45,16 +45,16 @@ def run_in_repo(scenario: ProcessScenario, fn, *args, **kwargs):
 
 
 class OwnerConsoleTests(unittest.TestCase):
-    def test_task_lifecycle_uses_current_task_008_and_archived_task_007a(self):
+    def test_task_lifecycle_uses_archived_task_008_and_archived_task_007a(self):
         repo = Path(__file__).resolve().parents[1]
-        current = (repo / "TASK.md").read_text(encoding="utf-8")
+        archived_008 = (repo / "docs/tasks/TASK-008.md").read_text(encoding="utf-8")
         archived_007a = (repo / "docs/tasks/TASK-007A.md").read_text(encoding="utf-8")
         archived = (repo / "docs/tasks/TASK-006.md").read_text(encoding="utf-8")
 
-        self.assertIn("# TASK-008", current)
-        self.assertIn("Confirmation-scoped owner event identity", current)
-        self.assertIn("Actual Result", current)
-        self.assertIn("pending", current)
+        self.assertIn("# TASK-008", archived_008)
+        self.assertIn("Confirmation-scoped owner event identity", archived_008)
+        self.assertIn("Actual Result", archived_008)
+        self.assertIn("status: completed", archived_008)
         self.assertIn("# TASK-007A", archived_007a)
         self.assertIn("Text Owner Console for HermesOps Shadow Mode", archived_007a)
         self.assertIn("status: completed", archived_007a)

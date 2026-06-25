@@ -14,4 +14,5 @@ runtime/sandbox-root/
 runtime/process-runs/
 runtime/shadow-previews/
 runtime/shadow-events/
+runtime/pilots/
 runtime/task*-gate.*/

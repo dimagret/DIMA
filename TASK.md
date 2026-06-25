@@ -1,48 +1,53 @@
-# TASK-008
+# TASK-009A
 
 ## Title
 
-Confirmation-scoped owner event identity
+Real Business Shadow Pilot Kit
 
 ## Scope
 
-- confirmation-scoped event identity;
-- collision-free repeated options across process revisions;
-- deterministic event IDs;
-- deterministic confirmation/event artifact paths;
-- backward-compatible legacy decision handling;
-- event and decision idempotency;
-- acceptance flow with repeated followup_due.
+- pilot templates;
+- data policy;
+- runbook;
+- scorecard;
+- GO/NO-GO contract;
+- template validation;
+- runtime isolation contract.
 
 ## Out of scope
 
-- inline Telegram buttons;
-- Telegram Gateway patch;
-- new process archetype;
+- filled business data;
+- 10 case execution;
+- core changes;
+- Telegram API;
+- client sends;
 - ACTION_PLAN execution;
-- client-facing messages;
 - production;
 - CRM;
-- database.
+- database;
+- LLM;
+- inline Telegram buttons;
+- new process archetype.
+
+## Acceptance Criteria
+
+- pilot templates exist and validate against current contracts;
+- pilot documentation defines data policy, runbook, scorecard, and GO/NO-GO;
+- `runtime/pilots/` is ignored by Git;
+- no runtime pilot data is committed;
+- `scripts/verify.sh` passes.
 
 ## Actual Result
 
-- status: completed;
-- implementation commit: bc8b0a2e0949d0d435d89329c54c979dd2eef7f8;
-- tests: 200 passed;
-- acceptance lead: lead-0003;
-- confirmation-scoped event identity: verified;
-- same confirmation idempotency: verified;
-- repeated option across revisions: verified;
-- same external decision_id across revisions: verified;
-- event_id collision: absent;
-- canonical event paths: verified;
-- duplicate event replay: verified;
-- process_engine event_id_conflict guard: unchanged;
+- status: pending;
+- implementation commit: pending;
+- tests: pending;
+- templates: pending;
+- documentation: pending;
+- runtime isolation: pending;
 - client messages: not sent;
 - ACTION_PLAN execution: not performed;
 - live Hermes modified: no;
 - push: not performed;
 - merge: not performed;
 - deploy: not performed.
-- previous Actual Result before closure: pending.

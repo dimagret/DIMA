@@ -1,0 +1,14 @@
+{
+  "anonymization_method": "synthetic placeholders and owner-reviewed redaction",
+  "contains_api_keys": false,
+  "contains_client_secrets": false,
+  "contains_confidential_prices": false,
+  "contains_contracts": false,
+  "contains_real_emails": false,
+  "contains_real_names": false,
+  "contains_real_phone_numbers": false,
+  "notes": "No business pilot may start until this attestation is owner confirmed.",
+  "owner_confirmed": false,
+  "pilot_id": "pilot-example-001",
+  "prepared_by": "Owner Alias"
+}

@@ -1,0 +1,39 @@
+{
+  "approval_policy": {
+    "proposal": "owner_required"
+  },
+  "business_hours": {
+    "friday": "09:00-17:00",
+    "monday": "09:00-18:00",
+    "thursday": "09:00-18:00",
+    "tuesday": "09:00-18:00",
+    "wednesday": "09:00-18:00"
+  },
+  "business_name": "Example Business",
+  "communication_style": {
+    "language": "ru",
+    "tone": "direct"
+  },
+  "language": "ru",
+  "owner": {
+    "name": "Owner Alias",
+    "role": "owner"
+  },
+  "prohibited_promises": [
+    "guaranteed outcome",
+    "same-day proposal without owner review"
+  ],
+  "services": [
+    {
+      "description": "Synthetic service discovery for pilot cases",
+      "name": "Example Service"
+    },
+    {
+      "description": "Synthetic proposal preparation for pilot cases",
+      "name": "Example Proposal"
+    }
+  ],
+  "tenant_id": "example-business",
+  "timezone": "Europe/Moscow",
+  "vertical": "example-services"
+}

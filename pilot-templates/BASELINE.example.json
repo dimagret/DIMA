@@ -1,0 +1,9 @@
+{
+  "assumptions": [
+    "Owner-provided estimate; not independently audited."
+  ],
+  "baseline_manual_minutes_per_case": 20,
+  "measurement_method": "owner_estimate",
+  "measurement_period": "not_measured",
+  "sample_size": 0
+}
