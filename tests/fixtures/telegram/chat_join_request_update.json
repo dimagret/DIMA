@@ -1,0 +1,18 @@
+{
+  "update_id": 1000003,
+  "chat_join_request": {
+    "chat": {
+      "id": -1001002003004,
+      "title": "HermesOps Guarded Group",
+      "type": "supergroup"
+    },
+    "from": {
+      "id": 900001,
+      "is_bot": false,
+      "first_name": "Example"
+    },
+    "user_chat_id": 900001000002,
+    "date": 1783000000,
+    "query_id": "AAEAAQ_FAKE_JOIN_QUERY_ID_1000003"
+  }
+}

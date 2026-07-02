@@ -1,63 +1,78 @@
-# TASK-010A
+# TASK-010C
 
 ## Title
 
-Telegram Runtime Adapter Skeleton
+Telegram Bot API 10.1 Join Request Query Contract Correction
 
 ## Scope
 
-- local Telegram adapter payload builder;
-- local Telegram update handling from fixture JSON;
-- runtime-only Telegram paths:
+- official Bot API 10.1 `answerChatJoinRequestQuery` request body:
+  - `chat_join_request_query_id`;
+  - `result`;
+- default join request query result is `queue`;
+- result validation allows only `approve`, `decline`, or `queue`;
+- `chat_join_request.query_id` from updates is mapped to `chat_join_request_query_id` in outbound payloads;
+- sanitizer coverage for `chat_join_request_query_id` and join request query ids;
+- existing real Bot API HTTP client remains explicit and uses stdlib only;
+- injected transport tests use the official payload shape;
+- runtime-only Telegram persistence paths:
   - `runtime/telegram/payloads/`;
   - `runtime/telegram/updates/`;
   - `runtime/telegram/audit/`;
-- token and webhook secret handling only through env/runtime config;
-- sanitizer coverage for Telegram bot token, `/bot<TOKEN>/` URLs, and webhook secrets;
-- unit tests for adapter payloads and update handling;
-- integration test with fixture update.
+- `TASK-010B` implementation remains the base and is corrected in place.
 
 ## Out of scope
 
-- Telegram API network calls;
 - webhook server;
 - production deploy;
 - real client sends;
 - real Telegram data;
 - inline Telegram buttons;
-- Telegram join request updates 10.1;
 - CRM, database, queue, LLM, billing;
 - live Hermes changes.
+- automatic live call from generic fixture/update handling;
+- `sendChatJoinRequestWebApp`;
+- automatic approve or decline business rules;
+- rich messages;
+- polls.
 
 ## Acceptance Criteria
 
-- adapter payloads do not include bot token, webhook secret, or full Telegram bot URLs;
-- incoming update fixtures are persisted only under `runtime/telegram/updates/`;
+- generated `answerChatJoinRequestQuery` outbound payload fixtures use `chat_join_request_query_id` and `result`;
+- default `answerChatJoinRequestQuery` payload result is `queue`;
+- invalid result values fail closed before runtime writes;
+- `chat_join_request.query_id` update fixtures are persisted only under `runtime/telegram/updates/`;
 - generated outbound payload fixtures are persisted only under `runtime/telegram/payloads/`;
 - audit records are persisted only under `runtime/telegram/audit/` and are sanitized;
-- `chat_join_request` updates fail closed until a business scenario exists;
+- audit records do not include bot token, webhook secret, full Telegram bot URLs, or raw join request query ids;
+- live Bot API calls require an explicit function call with config and are not triggered by generic fixture handling;
+- live Bot API client validates Telegram `ok` responses and raises on failed responses;
+- no production dependency is added;
 - `runtime/telegram/` is ignored by Git;
 - no runtime Telegram data is committed;
-- `scripts/verify.sh` passes or any pre-existing blocker is reported with evidence.
+- `scripts/verify.sh` passes or any pre-existing blocker is reported with evidence;
+- `git diff --check` passes.
 
 ## Actual Result
 
 - status: completed;
-- implementation commit: pending;
-- tests: 225 passed via `scripts/verify.sh`;
-- Telegram adapter payload tests: passed;
-- Telegram update fixture integration test: passed;
-- Telegram token, bot URL, and webhook secret sanitizer tests: passed;
+- implementation commit: not approved;
+- tests: 231 passed via `scripts/verify.sh`;
+- Telegram Bot API 10.1 official join request payload tests: passed;
+- Telegram Bot API live client official payload transport tests: passed;
+- Telegram join request fixture integration test: passed;
+- invalid join request result validation: passed;
 - `runtime/telegram/` ignored: verified;
 - runtime Telegram data committed: no;
-- Telegram API network calls: not implemented and not performed;
-- join request updates 10.1: deferred;
+- Telegram API network calls in verification: not approved and not performed;
 - push: not performed;
 - merge: not performed;
 - deploy: not performed.
 
 ## Known Limitations
 
-- this task creates a local adapter skeleton only;
-- no Telegram network call is allowed;
-- join request updates require a later business scenario.
+- this task implements `answerChatJoinRequestQuery` only;
+- default result is `queue`; approve and decline require an explicit caller decision;
+- webhook server remains deferred;
+- live smoke test requires a separate explicit approval and real synthetic Telegram data;
+- `sendChatJoinRequestWebApp` remains deferred.
