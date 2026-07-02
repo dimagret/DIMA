@@ -45,7 +45,21 @@ def telegram_api_path(method: str, config: dict[str, str]) -> str:
     return f"/bot{TELEGRAM_TOKEN_PLACEHOLDER}/{method}"
 
 
-def build_send_message_payload(
+def build_answer_join_request_query_payload(query_id: str, result: str = "queue") -> dict[str, Any]:
+    if not isinstance(query_id, str) or not query_id:
+        raise ValueError("telegram_join_request_query_id_required")
+    if result not in _JOIN_QUERY_RESULTS:
+        raise ValueError("telegram_join_request_result_invalid")
+    return {
+        "method": "answerChatJoinRequestQuery",
+        "body": {
+            "chat_join_request_query_id": query_id,
+            "result": result,
+        },
+    }
+
+
+def _build_send_message_payload(
     chat_id: int,
     text: str,
     *,
@@ -60,20 +74,6 @@ def build_send_message_payload(
     return {
         "method": "sendMessage",
         "body": body,
-    }
-
-
-def build_answer_join_request_query_payload(query_id: str, result: str = "queue") -> dict[str, Any]:
-    if not isinstance(query_id, str) or not query_id:
-        raise ValueError("telegram_join_request_query_id_required")
-    if result not in _JOIN_QUERY_RESULTS:
-        raise ValueError("telegram_join_request_result_invalid")
-    return {
-        "method": "answerChatJoinRequestQuery",
-        "body": {
-            "chat_join_request_query_id": query_id,
-            "result": result,
-        },
     }
 
 
@@ -155,18 +155,32 @@ def _payload_for_update(update: dict[str, Any]) -> dict[str, Any] | None:
     if not isinstance(message, dict):
         return None
     text = message.get("text")
-    if text != "/hermesops-shadow":
+    if not isinstance(text, str):
         return None
+    if text != "/hermesops-shadow" and not _is_test_table(text):
+        return None
+
     chat = message.get("chat")
     if not isinstance(chat, dict) or not isinstance(chat.get("id"), int):
         raise ValueError("telegram_update_invalid_chat")
     message_id = message.get("message_id")
     reply_to = message_id if isinstance(message_id, int) else None
-    return build_send_message_payload(
-        chat["id"],
-        "SHADOW ONLY - NOT EXECUTED. Telegram update recorded for HermesOps runtime adapter.",
-        reply_to_message_id=reply_to,
+    response_text = (
+        "SHADOW ONLY - NOT EXECUTED. Telegram update recorded for HermesOps runtime adapter."
+        if text == "/hermesops-shadow"
+        else text
     )
+    return _build_send_message_payload(chat["id"], response_text, reply_to_message_id=reply_to)
+
+
+def _is_test_table(text: str) -> bool:
+    rows = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(rows) < 2:
+        return False
+    if not all(row.startswith("|") and row.endswith("|") for row in rows):
+        return False
+    separator = rows[1].strip("| ")
+    return bool(separator) and all(char in "-:| " for char in separator) and "---" in separator
 
 
 def _append_audit(path: Path, record: dict[str, Any]) -> None:

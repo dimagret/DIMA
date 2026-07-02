@@ -1,11 +1,18 @@
-# TASK-010C
+# TASK-010D
 
 ## Title
 
-Telegram Bot API 10.1 Join Request Query Contract Correction
+Telegram Bot API 10.1 Hybrid Outbound Contour
 
 ## Scope
 
+- Telegram adapter uses a hybrid outbound contour:
+  - `chat_join_request` updates generate Bot API 10.1 `answerChatJoinRequestQuery`;
+  - ordinary `/hermesops-shadow` command messages generate `sendMessage`;
+  - synthetic test table messages generate `sendMessage`;
+  - other ordinary Telegram message updates generate no outbound payload;
+- ordinary Telegram message updates are still persisted and audited;
+- `sendMessage` payload helper is not exposed from the adapter public surface;
 - official Bot API 10.1 `answerChatJoinRequestQuery` request body:
   - `chat_join_request_query_id`;
   - `result`;
@@ -35,9 +42,14 @@ Telegram Bot API 10.1 Join Request Query Contract Correction
 - automatic approve or decline business rules;
 - rich messages;
 - polls.
+- generic ordinary Telegram `sendMessage` replies outside `/hermesops-shadow` and synthetic test tables.
 
 ## Acceptance Criteria
 
+- `/hermesops-shadow` message fixture generates a `sendMessage` outbound payload file;
+- synthetic test table messages generate `sendMessage` outbound payload files;
+- unrecognized ordinary message fixtures do not generate outbound payload files;
+- adapter code does not expose a public `sendMessage` payload builder;
 - generated `answerChatJoinRequestQuery` outbound payload fixtures use `chat_join_request_query_id` and `result`;
 - default `answerChatJoinRequestQuery` payload result is `queue`;
 - invalid result values fail closed before runtime writes;
@@ -57,11 +69,12 @@ Telegram Bot API 10.1 Join Request Query Contract Correction
 
 - status: completed;
 - implementation commit: not approved;
-- tests: 231 passed via `scripts/verify.sh`;
-- Telegram Bot API 10.1 official join request payload tests: passed;
-- Telegram Bot API live client official payload transport tests: passed;
-- Telegram join request fixture integration test: passed;
-- invalid join request result validation: passed;
+- targeted RED tests: `/hermesops-shadow` and synthetic test table messages expected `sendMessage` payloads and failed against previous code;
+- targeted GREEN tests: Telegram adapter tests passed;
+- full verification: 232 tests passed via `scripts/verify.sh`;
+- ordinary `/hermesops-shadow` and synthetic table message fixtures persist update, audit, and `sendMessage` payload records;
+- unrecognized ordinary Telegram message fixtures persist update and audit records without outbound payloads;
+- Bot API 10.1 join request query payloads remain `answerChatJoinRequestQuery` with default `queue`;
 - `runtime/telegram/` ignored: verified;
 - runtime Telegram data committed: no;
 - Telegram API network calls in verification: not approved and not performed;
@@ -71,8 +84,9 @@ Telegram Bot API 10.1 Join Request Query Contract Correction
 
 ## Known Limitations
 
-- this task implements `answerChatJoinRequestQuery` only;
+- this task implements `answerChatJoinRequestQuery` for join requests and fixture-only `sendMessage` payloads for `/hermesops-shadow` plus synthetic test tables;
 - default result is `queue`; approve and decline require an explicit caller decision;
+- only `/hermesops-shadow` and synthetic test table ordinary messages receive `sendMessage` payloads;
 - webhook server remains deferred;
 - live smoke test requires a separate explicit approval and real synthetic Telegram data;
 - `sendChatJoinRequestWebApp` remains deferred.

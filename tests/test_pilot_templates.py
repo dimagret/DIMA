@@ -113,11 +113,11 @@ def assert_attestation_strings_have_no_secret_values(testcase: unittest.TestCase
 
 
 class PilotTemplatesTests(unittest.TestCase):
-    def test_current_task_md_declares_task_010c(self):
+    def test_current_task_md_declares_task_010d(self):
         task = (REPO_ROOT / "TASK.md").read_text(encoding="utf-8")
 
-        self.assertIn("# TASK-010C", task)
-        self.assertIn("Telegram Bot API 10.1 Join Request Query Contract Correction", task)
+        self.assertIn("# TASK-010D", task)
+        self.assertIn("Telegram Bot API 10.1 Hybrid Outbound Contour", task)
         self.assertIn("Actual Result", task)
         self.assertIn("implementation commit: not approved", task)
 

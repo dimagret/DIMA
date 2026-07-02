@@ -23,31 +23,6 @@ def read_json(path: Path) -> dict:
 
 
 class TelegramAdapterTests(unittest.TestCase):
-    def test_send_message_payload_excludes_token_secret_and_full_bot_url(self):
-        from hermesops.telegram_adapter import build_send_message_payload, telegram_api_path
-
-        config = {"bot_token": TOKEN, "webhook_secret": WEBHOOK_SECRET}
-
-        payload = build_send_message_payload(420001, "Shadow preview recorded", reply_to_message_id=77)
-        api_path = telegram_api_path("sendMessage", config)
-        serialized_payload = json.dumps(payload, sort_keys=True)
-
-        self.assertEqual(api_path, "/bot[REDACTED_TELEGRAM_TOKEN]/sendMessage")
-        self.assertEqual(
-            payload,
-            {
-                "method": "sendMessage",
-                "body": {
-                    "chat_id": 420001,
-                    "reply_to_message_id": 77,
-                    "text": "Shadow preview recorded",
-                },
-            },
-        )
-        self.assertNotIn(TOKEN, serialized_payload)
-        self.assertNotIn(WEBHOOK_SECRET, serialized_payload)
-        self.assertNotIn(f"/bot{TOKEN}/", api_path)
-
     def test_sanitizer_redacts_telegram_token_full_url_and_webhook_secret(self):
         from hermesops.telegram_adapter import sanitize_telegram_log_value
 
@@ -66,7 +41,7 @@ class TelegramAdapterTests(unittest.TestCase):
         self.assertIn("[REDACTED_TELEGRAM_TOKEN]", serialized)
         self.assertIn("[REDACTED_TELEGRAM_SECRET]", serialized)
 
-    def test_fixture_update_writes_runtime_update_payload_and_sanitized_audit(self):
+    def test_shadow_command_writes_send_message_payload(self):
         from hermesops.telegram_adapter import handle_telegram_update
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -93,11 +68,80 @@ class TelegramAdapterTests(unittest.TestCase):
 
             self.assertEqual(persisted_update["update_id"], 1000001)
             self.assertEqual(persisted_payload["method"], "sendMessage")
-            self.assertEqual(persisted_payload["body"]["chat_id"], 420001)
-            self.assertIn("SHADOW ONLY - NOT EXECUTED", persisted_payload["body"]["text"])
+            self.assertEqual(
+                persisted_payload["body"],
+                {
+                    "chat_id": 420001,
+                    "reply_to_message_id": 77,
+                    "text": "SHADOW ONLY - NOT EXECUTED. Telegram update recorded for HermesOps runtime adapter.",
+                },
+            )
             self.assertNotIn(TOKEN, audit_text)
             self.assertNotIn(WEBHOOK_SECRET, audit_text)
             self.assertNotIn("/bot123456789:", audit_text)
+            self.assertIn("/bot[REDACTED_TELEGRAM_TOKEN]/sendMessage", audit_text)
+
+    def test_test_table_message_writes_send_message_payload(self):
+        from hermesops.telegram_adapter import handle_telegram_update
+
+        table_text = "| field | value |\n| --- | --- |\n| status | shadow |"
+        update = {
+            "update_id": 1000004,
+            "message": {
+                "message_id": 78,
+                "chat": {"id": 420001, "type": "private"},
+                "from": {"id": 900001, "is_bot": False, "first_name": "Example"},
+                "date": 1782997300,
+                "text": table_text,
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir)
+            (base / ".git").mkdir()
+            (base / "runtime").mkdir()
+
+            with repository_cwd(base):
+                result = handle_telegram_update(update, config={"bot_token": TOKEN})
+
+            self.assertEqual(result["payload_paths"], ["runtime/telegram/payloads/update-1000004-sendMessage.json"])
+            persisted_payload = read_json(base / result["payload_paths"][0])
+
+            self.assertEqual(persisted_payload["method"], "sendMessage")
+            self.assertEqual(
+                persisted_payload["body"],
+                {
+                    "chat_id": 420001,
+                    "reply_to_message_id": 78,
+                    "text": table_text,
+                },
+            )
+
+    def test_unrecognized_message_update_writes_no_outbound_payload(self):
+        from hermesops.telegram_adapter import handle_telegram_update
+
+        update = {
+            "update_id": 1000005,
+            "message": {
+                "message_id": 79,
+                "chat": {"id": 420001, "type": "private"},
+                "from": {"id": 900001, "is_bot": False, "first_name": "Example"},
+                "date": 1782997400,
+                "text": "hello",
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir)
+            (base / ".git").mkdir()
+            (base / "runtime").mkdir()
+
+            with repository_cwd(base):
+                result = handle_telegram_update(update, config={"bot_token": TOKEN})
+
+            self.assertEqual(result["payload_paths"], [])
+            audit_text = (base / result["audit_path"]).read_text(encoding="utf-8")
+            self.assertNotIn("sendMessage", audit_text)
 
     def test_join_request_query_writes_runtime_payload_and_sanitized_audit(self):
         from hermesops.telegram_adapter import handle_telegram_update
