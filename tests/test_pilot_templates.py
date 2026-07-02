@@ -113,11 +113,11 @@ def assert_attestation_strings_have_no_secret_values(testcase: unittest.TestCase
 
 
 class PilotTemplatesTests(unittest.TestCase):
-    def test_current_task_md_declares_task_009a(self):
+    def test_current_task_md_declares_task_010a(self):
         task = (REPO_ROOT / "TASK.md").read_text(encoding="utf-8")
 
-        self.assertIn("# TASK-009A", task)
-        self.assertIn("Real Business Shadow Pilot Kit", task)
+        self.assertIn("# TASK-010A", task)
+        self.assertIn("Telegram Runtime Adapter Skeleton", task)
         self.assertIn("Actual Result", task)
         self.assertIn("pending", task)
 

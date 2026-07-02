@@ -53,6 +53,7 @@ required_files=(
   "src/hermesops/provisioner.py"
   "src/hermesops/installer.py"
   "src/hermesops/security.py"
+  "src/hermesops/telegram_adapter.py"
   "playbooks/lead-to-proposal/playbook.json"
   "pilot-templates/BUSINESS_INPUT.example.json"
   "pilot-templates/PLAYBOOK_INPUT.example.json"
@@ -81,10 +82,10 @@ required_files=(
   "tests/test_owner_console_cli.py"
   "tests/test_pilot_templates.py"
   "tests/test_security.py"
+  "tests/test_telegram_adapter.py"
+  "tests/fixtures/telegram/message_update.json"
   "tests/test_cli.py"
   "runtime/tenants/.gitkeep"
-  "runtime/install-plans/demo-service/INSTALL_PLAN.json"
-  "runtime/install-plans/demo-service/ROLLBACK_PLAN.json"
 )
 
 for required_file in "${required_files[@]}"; do

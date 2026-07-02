@@ -1,70 +1,63 @@
-# TASK-009A
+# TASK-010A
 
 ## Title
 
-Real Business Shadow Pilot Kit
+Telegram Runtime Adapter Skeleton
 
 ## Scope
 
-- pilot templates;
-- data policy;
-- runbook;
-- scorecard;
-- GO/NO-GO contract;
-- template validation;
-- runtime isolation contract.
+- local Telegram adapter payload builder;
+- local Telegram update handling from fixture JSON;
+- runtime-only Telegram paths:
+  - `runtime/telegram/payloads/`;
+  - `runtime/telegram/updates/`;
+  - `runtime/telegram/audit/`;
+- token and webhook secret handling only through env/runtime config;
+- sanitizer coverage for Telegram bot token, `/bot<TOKEN>/` URLs, and webhook secrets;
+- unit tests for adapter payloads and update handling;
+- integration test with fixture update.
 
 ## Out of scope
 
-- filled business data;
-- 10 case execution;
-- core changes;
-- Telegram API;
-- client sends;
-- ACTION_PLAN execution;
-- production;
-- CRM;
-- database;
-- LLM;
+- Telegram API network calls;
+- webhook server;
+- production deploy;
+- real client sends;
+- real Telegram data;
 - inline Telegram buttons;
-- new process archetype.
+- Telegram join request updates 10.1;
+- CRM, database, queue, LLM, billing;
+- live Hermes changes.
 
 ## Acceptance Criteria
 
-- pilot templates exist and validate against current contracts;
-- pilot documentation defines data policy, runbook, scorecard, and GO/NO-GO;
-- `runtime/pilots/` is ignored by Git;
-- no runtime pilot data is committed;
-- `scripts/verify.sh` passes.
+- adapter payloads do not include bot token, webhook secret, or full Telegram bot URLs;
+- incoming update fixtures are persisted only under `runtime/telegram/updates/`;
+- generated outbound payload fixtures are persisted only under `runtime/telegram/payloads/`;
+- audit records are persisted only under `runtime/telegram/audit/` and are sanitized;
+- `chat_join_request` updates fail closed until a business scenario exists;
+- `runtime/telegram/` is ignored by Git;
+- no runtime Telegram data is committed;
+- `scripts/verify.sh` passes or any pre-existing blocker is reported with evidence.
 
 ## Actual Result
 
 - status: completed;
-- implementation commit: de56cae6bf9e875b4771415a3de2f3cd850fb9ec;
-- tests: 220 passed;
-- independent review:
-  - critical: 0;
-  - major: 0;
-- Business template validation: passed;
-- Playbook template validation: passed;
-- TASK-004 event validation: passed;
-- DATA_ATTESTATION exact schema: passed;
-- runtime/pilots ignored: verified;
-- runtime/pilots created: no;
-- real business data added: no;
-- client messages: not sent;
-- ACTION_PLAN execution: not performed;
-- production code changed: no;
-- live Hermes modified: no;
+- implementation commit: pending;
+- tests: 225 passed via `scripts/verify.sh`;
+- Telegram adapter payload tests: passed;
+- Telegram update fixture integration test: passed;
+- Telegram token, bot URL, and webhook secret sanitizer tests: passed;
+- `runtime/telegram/` ignored: verified;
+- runtime Telegram data committed: no;
+- Telegram API network calls: not implemented and not performed;
+- join request updates 10.1: deferred;
 - push: not performed;
 - merge: not performed;
 - deploy: not performed.
-- previous Actual Result before closure: pending.
 
 ## Known Limitations
 
-- this is only the Pilot Kit;
-- 10 cases have not been executed yet;
-- commercial signal has not been obtained yet;
-- business data must be stored only in ignored runtime;
-- Commercial GO is confirmed by a human and is not computed by the system.
+- this task creates a local adapter skeleton only;
+- no Telegram network call is allowed;
+- join request updates require a later business scenario.

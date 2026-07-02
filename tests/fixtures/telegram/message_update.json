@@ -1,0 +1,17 @@
+{
+  "message": {
+    "chat": {
+      "id": 420001,
+      "type": "private"
+    },
+    "date": 1782997200,
+    "from": {
+      "first_name": "Example",
+      "id": 900001,
+      "is_bot": false
+    },
+    "message_id": 77,
+    "text": "/hermesops-shadow"
+  },
+  "update_id": 1000001
+}

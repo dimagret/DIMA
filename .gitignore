@@ -15,4 +15,5 @@ runtime/process-runs/
 runtime/shadow-previews/
 runtime/shadow-events/
 runtime/pilots/
+runtime/telegram/
 runtime/task*-gate.*/

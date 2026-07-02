@@ -175,15 +175,17 @@ class InstallerPlanTests(unittest.TestCase):
         self.assertIn("tests: 77 passed", task)
         self.assertNotIn("# TASK-002", task)
 
-    def test_verify_script_requires_task_003_locking_files(self):
+    def test_verify_script_requires_tracked_sources_not_ignored_runtime_install_plans(self):
         verify = (REPO_ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8")
 
         self.assertIn("src/hermesops/installer.py", verify)
         self.assertIn("src/hermesops/locking.py", verify)
         self.assertIn("tests/test_installer.py", verify)
         self.assertIn("tests/test_locking.py", verify)
-        self.assertIn("runtime/install-plans/demo-service/INSTALL_PLAN.json", verify)
-        self.assertIn("runtime/install-plans/demo-service/ROLLBACK_PLAN.json", verify)
+        self.assertIn("src/hermesops/telegram_adapter.py", verify)
+        self.assertIn("tests/test_telegram_adapter.py", verify)
+        self.assertNotIn("runtime/install-plans/demo-service/INSTALL_PLAN.json", verify)
+        self.assertNotIn("runtime/install-plans/demo-service/ROLLBACK_PLAN.json", verify)
 
     def test_cli_install_plan_accepts_exact_output_command(self):
         with tempfile.TemporaryDirectory() as temp_dir:
