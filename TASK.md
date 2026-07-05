@@ -52,7 +52,8 @@ Telegram Bot API 10.1 Rich Message Payload Support
 - targeted GREEN tests: Telegram adapter tests passed;
 - full verification: 242 tests passed via `scripts/verify.sh`;
 - `git diff --check`: passed;
-- live Telegram network calls: not approved and not performed;
+- live Telegram smoke test: passed manually against a synthetic Telegram chat with `sendRichMessage`;
+- live smoke evidence: first HTML message `ok=true`, `message_id=101`; second Markdown reply `ok=true`, `message_id=102`;
 - runtime Telegram fixture behavior changed: no;
 - production dependencies added: no;
 - push: not performed;
