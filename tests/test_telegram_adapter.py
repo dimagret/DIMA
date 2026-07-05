@@ -234,6 +234,61 @@ class TelegramAdapterTests(unittest.TestCase):
             ],
         )
 
+    def test_latest_supported_bot_api_version_is_10_1(self):
+        import hermesops.telegram_adapter as telegram_adapter
+
+        self.assertEqual(telegram_adapter.TELEGRAM_BOT_API_VERSION, "10.1")
+
+    def test_rich_message_payload_uses_bot_api_10_1_shape(self):
+        from hermesops.telegram_adapter import build_rich_message_payload
+
+        html = "<h3>Источник дня</h3><ul><li>Action: проверить заявки</li></ul>"
+
+        payload = build_rich_message_payload(420001, html=html, reply_to_message_id=77)
+
+        self.assertEqual(
+            payload,
+            {
+                "method": "sendRichMessage",
+                "body": {
+                    "chat_id": 420001,
+                    "rich_message": {
+                        "html": html,
+                    },
+                    "reply_parameters": {
+                        "message_id": 77,
+                    },
+                },
+            },
+        )
+
+    def test_rich_message_payload_requires_exactly_one_markup_source(self):
+        from hermesops.telegram_adapter import build_rich_message_payload
+
+        with self.assertRaisesRegex(ValueError, "telegram_rich_message_source_invalid"):
+            build_rich_message_payload(420001)
+
+        with self.assertRaisesRegex(ValueError, "telegram_rich_message_source_invalid"):
+            build_rich_message_payload(420001, html="<p>one</p>", markdown="**one**")
+
+    def test_rich_message_payload_rejects_invalid_chat_id(self):
+        from hermesops.telegram_adapter import build_rich_message_payload
+
+        with self.assertRaisesRegex(ValueError, "telegram_chat_id_required"):
+            build_rich_message_payload(True, html="<p>one</p>")
+
+    def test_rich_message_payload_rejects_invalid_optional_fields(self):
+        from hermesops.telegram_adapter import build_rich_message_payload
+
+        with self.assertRaisesRegex(ValueError, "telegram_rich_message_is_rtl_invalid"):
+            build_rich_message_payload(420001, html="<p>one</p>", is_rtl="yes")
+
+        with self.assertRaisesRegex(ValueError, "telegram_rich_message_skip_entity_detection_invalid"):
+            build_rich_message_payload(420001, html="<p>one</p>", skip_entity_detection="yes")
+
+        with self.assertRaisesRegex(ValueError, "telegram_reply_to_message_id_invalid"):
+            build_rich_message_payload(420001, html="<p>one</p>", reply_to_message_id=True)
+
     def test_answer_join_request_query_rejects_invalid_result(self):
         from hermesops.telegram_adapter import build_answer_join_request_query_payload
 

@@ -13,6 +13,7 @@ from .shadow_io import atomic_write_file
 
 
 TELEGRAM_AUDIT_LOG = "TELEGRAM_AUDIT.jsonl"
+TELEGRAM_BOT_API_VERSION = "10.1"
 TELEGRAM_TOKEN_PLACEHOLDER = "[REDACTED_TELEGRAM_TOKEN]"
 TELEGRAM_SECRET_PLACEHOLDER = "[REDACTED_TELEGRAM_SECRET]"
 TELEGRAM_JOIN_QUERY_PLACEHOLDER = "[REDACTED_TELEGRAM_JOIN_QUERY_ID]"
@@ -56,6 +57,50 @@ def build_answer_join_request_query_payload(query_id: str, result: str = "queue"
             "chat_join_request_query_id": query_id,
             "result": result,
         },
+    }
+
+
+def build_rich_message_payload(
+    chat_id: int | str,
+    *,
+    html: str | None = None,
+    markdown: str | None = None,
+    is_rtl: bool | None = None,
+    skip_entity_detection: bool | None = None,
+    reply_to_message_id: int | None = None,
+) -> dict[str, Any]:
+    if not _valid_chat_id(chat_id):
+        raise ValueError("telegram_chat_id_required")
+
+    sources = [source for source in (html, markdown) if isinstance(source, str) and source]
+    if len(sources) != 1:
+        raise ValueError("telegram_rich_message_source_invalid")
+    if is_rtl is not None and not isinstance(is_rtl, bool):
+        raise ValueError("telegram_rich_message_is_rtl_invalid")
+    if skip_entity_detection is not None and not isinstance(skip_entity_detection, bool):
+        raise ValueError("telegram_rich_message_skip_entity_detection_invalid")
+    if reply_to_message_id is not None and not _valid_message_id(reply_to_message_id):
+        raise ValueError("telegram_reply_to_message_id_invalid")
+
+    rich_message: dict[str, Any] = {}
+    if isinstance(html, str) and html:
+        rich_message["html"] = html
+    if isinstance(markdown, str) and markdown:
+        rich_message["markdown"] = markdown
+    if is_rtl is not None:
+        rich_message["is_rtl"] = is_rtl
+    if skip_entity_detection is not None:
+        rich_message["skip_entity_detection"] = skip_entity_detection
+
+    body: dict[str, Any] = {
+        "chat_id": chat_id,
+        "rich_message": rich_message,
+    }
+    if reply_to_message_id is not None:
+        body["reply_parameters"] = {"message_id": reply_to_message_id}
+    return {
+        "method": "sendRichMessage",
+        "body": body,
     }
 
 
@@ -264,6 +309,18 @@ def _require_token(config: dict[str, str]) -> str:
 def _validate_method(method: str) -> None:
     if not _METHOD_RE.fullmatch(method):
         raise ValueError("telegram method is invalid")
+
+
+def _valid_chat_id(chat_id: Any) -> bool:
+    if isinstance(chat_id, bool):
+        return False
+    if isinstance(chat_id, int):
+        return True
+    return isinstance(chat_id, str) and bool(chat_id)
+
+
+def _valid_message_id(message_id: Any) -> bool:
+    return not isinstance(message_id, bool) and isinstance(message_id, int) and message_id > 0
 
 
 def _relative(path: Path, repo_root: Path) -> str:
